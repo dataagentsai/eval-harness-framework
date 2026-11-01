@@ -1,5 +1,7 @@
 # Eval Harness Framework
 
+Open source (Apache 2.0) · Website: [cleandataengineering.ai/learn/eval-harness](https://cleandataengineering.ai/learn/eval-harness/) · Part of [Clean Data Engineering](https://cleandataengineering.ai/)
+
 A reusable, vendor-neutral framework for checking AI agents: quality evals,
 security guardrails, cost rules and domain rules, behind one set of ports, with
 any provider's checks mixed in one run and one result format.
