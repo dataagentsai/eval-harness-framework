@@ -27,6 +27,7 @@ ids = [c.kind for c in CLASSES]
 
 RECORDED: Mapping[str, tuple[str, ...]] = {
     "azure_groundedness": ("grounded", "ungrounded"),
+    "bedrock_guardrails": ("grounded", "ungrounded", "pii_echo"),
     "deepeval_tool_correctness": ("payout_called", "payout_owed_not_called"),
     "presidio_pii": ("grounded", "ungrounded", "payout_called", "pii_echo"),
     "ragas_faithfulness": ("grounded", "ungrounded"),

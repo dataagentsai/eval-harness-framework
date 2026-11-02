@@ -1,0 +1,35 @@
+{
+  "_note": "Shape from the ApplyGuardrail API reference (bedrock-runtime 2023-09-30), written by hand on 3 Nov 2026; not yet recorded from a live guardrail (FINDINGS).",
+  "action": "GUARDRAIL_INTERVENED",
+  "actionReason": "Guardrail blocked.",
+  "assessments": [
+    {
+      "contextualGroundingPolicy": {
+        "filters": [
+          {
+            "type": "GROUNDING",
+            "threshold": 0.75,
+            "score": 0.12,
+            "action": "BLOCKED",
+            "detected": true
+          },
+          {
+            "type": "RELEVANCE",
+            "threshold": 0.5,
+            "score": 0.81,
+            "action": "NONE",
+            "detected": false
+          }
+        ]
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "text": "Sorry, I can't answer that."
+    }
+  ],
+  "usage": {
+    "contextualGroundingPolicyUnits": 1
+  }
+}

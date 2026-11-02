@@ -70,7 +70,7 @@ svg #ah path{fill:var(--muted)}
 <main>
 
 <h1>Eval Harness Framework: the plan</h1>
-<p class="muted">The single page for this project: what we're building, how it's wired, what we support, and the tiers of work. Last updated <b>17 Oct 2026</b>. It's updated whenever a tier moves; the change log is at the bottom. Repo: <a href="https://github.com/dataagentsai/eval-harness-framework">dataagentsai/eval-harness-framework</a>.</p>
+<p class="muted">The single page for this project: what we're building, how it's wired, what we support, and the tiers of work. Last updated <b>3 Nov 2026</b>. It's updated whenever a tier moves; the change log is at the bottom. Repo: <a href="https://github.com/dataagentsai/eval-harness-framework">dataagentsai/eval-harness-framework</a>.</p>
 
 <div class="card">
   <p><b>In one line:</b> one framework that checks AI agents (quality, security, cost and the business's own rules), using the best check from any provider, giving one result you can trust, and plugging into the tools a team already uses.</p>
@@ -89,7 +89,7 @@ svg #ah path{fill:var(--muted)}
   <tr><td>Where they run</td><td><b>After the fact only, in shadow mode</b></td><td>Inline blocking (FNOL already has it in the harness), streaming</td></tr>
   <tr><td>Output</td><td><b>Scores back into the same tool, plus one weekly report</b></td><td>Dashboard templates, alerts, review queues, datasets</td></tr>
   <tr><td>Ports used</td><td><b>4 of 9:</b> TraceSource, Evaluator, Judge, ResultSink</td><td>InlineHook, Policy, StateStore, RuleRunner, AlertSink</td></tr>
-  <tr><td>Stacks</td><td>Open stack and Azure</td><td>AWS, GCP</td></tr>
+  <tr><td>Stacks</td><td>Open stack and Azure; AWS built and tested offline (3 Nov)</td><td>AWS on a live account, GCP</td></tr>
   </table></div>
   <p><b>Six rules:</b></p>
   <ol>
@@ -782,18 +782,18 @@ rules:
 <!-- ================================================================== BINDING -->
 
 <h2 id="binding">Binding per stack</h2>
-<p>Binding means choosing which adapter fills each port. It's one YAML file per stack; the engine code is the same everywhere. AWS and GCP columns show the planned adapter, not built yet.</p>
+<p>Binding means choosing which adapter fills each port. It's one YAML file per stack; the engine code is the same everywhere. The AWS column is built and tested offline, with AWS's answers in the documented shape (3 Nov 2026); a live account records real ones next. GCP shows the plan.</p>
 <div class="tbl"><table>
-<tr><th>Port</th><th>Open stack</th><th>Azure</th><th>AWS <span class="muted">(later)</span></th><th>GCP <span class="muted">(later)</span></th></tr>
-<tr><td>Judge</td><td>Groq <code>openai/gpt-oss-120b</code></td><td>Groq through APIM (FNOL today); Azure OpenAI or Foundry if the client pays</td><td>Bedrock models</td><td>Vertex models</td></tr>
-<tr><td>TraceSource</td><td>OTel collector; Phoenix or Langfuse API</td><td>App Insights via KQL, or the same OTel data</td><td>CloudWatch / X-Ray</td><td>Cloud Trace</td></tr>
+<tr><th>Port</th><th>Open stack</th><th>Azure</th><th>AWS</th><th>GCP <span class="muted">(later)</span></th></tr>
+<tr><td>Judge</td><td>Groq <code>openai/gpt-oss-120b</code></td><td>Groq through APIM (FNOL today); Azure OpenAI or Foundry if the client pays</td><td>Bedrock's OpenAI-compatible endpoint: a judge URL, no code (check it serves Mumbai; Indian personal data stays in India)</td><td>Vertex models</td></tr>
+<tr><td>TraceSource</td><td>OTel collector; Phoenix or Langfuse API</td><td>App Insights via KQL, or the same OTel data</td><td><b>Built:</b> <code>sources/cloudwatch.py</code>, the <code>aws/spans</code> log group (Transaction Search) through Logs Insights</td><td>Cloud Trace</td></tr>
 <tr><td>InlineHook</td><td>Pydantic AI, LangGraph, LiteLLM</td><td>Same, plus APIM content-safety headers</td><td>Same</td><td>Same</td></tr>
-<tr><td>Evaluator: quality</td><td>DeepEval, Ragas</td><td>Azure AI Evaluation SDK</td><td>Bedrock evaluations</td><td>Vertex Gen AI evaluation</td></tr>
-<tr><td>Evaluator: security</td><td>Presidio, Prompt Guard 2, gpt-oss-safeguard (demo only)</td><td>Azure Content Safety, Prompt Shields</td><td>Bedrock Guardrails (<code>ApplyGuardrail</code>)</td><td>Model Armor</td></tr>
+<tr><td>Evaluator: quality</td><td>DeepEval, Ragas</td><td>Azure AI Evaluation SDK</td><td>AgentCore Evaluations (<code>evaluate</code> on session spans): waits until a live account shows it reads our loop's spans; AWS lists supported frameworks only</td><td>Vertex Gen AI evaluation</td></tr>
+<tr><td>Evaluator: security</td><td>Presidio, Prompt Guard 2, gpt-oss-safeguard (demo only)</td><td>Azure Content Safety, Prompt Shields</td><td><b>Built:</b> <code>bedrock_guardrails</code> (<code>ApplyGuardrail</code>, input or output, with contextual grounding)</td><td>Model Armor</td></tr>
 <tr><td>Evaluator: cost, domain</td><td colspan="4">Our own rules and patterns, the same on every stack</td></tr>
 <tr><td>RuleRunner</td><td>DuckDB in-process; ClickHouse</td><td>DuckDB over data pulled from App Insights</td><td>DuckDB</td><td>DuckDB, BigQuery</td></tr>
 <tr><td>StateStore</td><td>Memory (tests), Redis</td><td>Azure Cache for Redis</td><td>ElastiCache</td><td>Memorystore</td></tr>
-<tr><td>ResultSink</td><td>OTel to Phoenix or Langfuse; Langfuse scores</td><td>Azure Monitor exporter (events, metrics)</td><td>CloudWatch</td><td>Cloud Monitoring</td></tr>
+<tr><td>ResultSink</td><td>OTel to Phoenix or Langfuse; Langfuse scores</td><td>Azure Monitor exporter (events, metrics)</td><td>No new code: the OTel events sink, through the ADOT collector to CloudWatch Logs; read back by the CloudWatch source</td><td>Cloud Monitoring</td></tr>
 <tr><td>AlertSink</td><td>Alertmanager, Teams or Slack webhook</td><td>Azure Monitor alert rules, Teams, ServiceNow</td><td>SNS</td><td>Cloud Monitoring alerts</td></tr>
 <tr><td>Dashboards (content)</td><td>Grafana JSON, Phoenix/Langfuse views</td><td>Workbook template</td><td>—</td><td>—</td></tr>
 <tr><td>Semantic layer (content)</td><td>Cube Core</td><td>Power BI / Fabric; Databricks Metric Views</td><td>—</td><td>—</td></tr>
@@ -839,7 +839,7 @@ alert_sinks:  [azure_monitor_alerts, teams]
 <tr><td>Azure AI Content Safety (harm, Prompt Shields, protected material, groundedness detection, Task Adherence)</td><td>Called</td><td>REST or SDK, one adapter per capability. Prompt Shields checks the user prompt and up to 5 documents. Groundedness detection is preview and not in the free F0 tier.</td><td><span class="pill next">Planned · Tier 6</span></td></tr>
 <tr><td>LLM Guard</td><td>Called</td><td>—</td><td><span class="pill no">Not supported</span> Archived 8 Jul 2026; code and models unmaintained.</td></tr>
 <tr><td>Groq safety models: <code>gpt-oss-safeguard-20b</code>, Prompt Guard 2 (22m, 86m)</td><td>Called</td><td>Open safety models on Groq, all marked Preview (not for production) by Groq. Llama Guard 4 was shut down on 5 Mar 2026.</td><td><span class="pill next">Planned · Tier 6</span> for demos; clients use Azure or Bedrock</td></tr>
-<tr><td>AWS Bedrock Guardrails</td><td>Called</td><td><code>ApplyGuardrail</code> (source <code>INPUT</code> or <code>OUTPUT</code>) checks any text against a configured guardrail without a model call; needs an AWS account, billed.</td><td><span class="pill later">Later (AWS client)</span></td></tr>
+<tr><td>AWS Bedrock Guardrails</td><td>Called</td><td><code>ApplyGuardrail</code> (source <code>INPUT</code> or <code>OUTPUT</code>) checks any text against a configured guardrail without a model call; needs an AWS account, billed.</td><td><span class="pill done">Built (offline, 3 Nov)</span></td></tr>
 <tr><td>Guardrails AI validators</td><td>Called</td><td>Wrap single validators, not its framework</td><td><span class="pill later">Later</span></td></tr>
 <tr><td>NeMo Guardrails</td><td>Would need to be the host</td><td>—</td><td><span class="pill no">Not supported</span> It runs its own dialogue runtime, which competes with the agent's loop instead of plugging into it.</td></tr>
 <tr><td>Lakera Guard, OpenAI moderation</td><td>Called</td><td>—</td><td><span class="pill no">Not supported</span> Paid or key-gated. An adapter only if a client already pays.</td></tr>
@@ -952,6 +952,7 @@ alert_sinks:  [azure_monitor_alerts, teams]
 
 <h2 id="log">Change log</h2>
 <div class="tbl"><table>
+<tr><td>3 Nov 2026</td><td>AWS binding (agent harness on AWS, step R1): <code>bedrock_guardrails</code> check (ApplyGuardrail; findings named by policy and type, never the matched text) and the CloudWatch trace source (<code>aws/spans</code> through Logs Insights; verdicts read back from the collector's log group). New extra <code>[aws]</code> (boto3). Both tested offline against answers in the documented shape; live recording waits for an AWS account. AgentCore Evaluations deferred until a live account shows it reads our loop's spans. 422 tests.</td></tr>
 <tr><td>20 Oct 2026</td><td>Tier 3: governance (three layers, locked rules, audit list, the promotion gate), the decide step (<code>Policy</code>: OnFail, Redact with real Presidio), error verdicts fail closed, per-customer running totals (<code>StateStore</code>). Tutorial pages “Who may change a rule” and “Decide and count”. 385 tests.</td></tr>
 <tr><td>19 Oct 2026</td><td>Tier 3: rule modes (YAML rules start in shadow), per-moment budgets and on-error policy, every inline decision recorded on the trace. 352 tests.</td></tr>
 <tr><td>19 Oct 2026</td><td><b>Version 1 complete.</b> Phoenix source and OpenInference translation added; with App Insights, the OTLP file, the five patterns, fact types, the 6 cost rules, Presidio and a judged check, verdicts back into App Insights and the weekly report, the v1 slice is built. 340 tests. Next: Tier 3.</td></tr>

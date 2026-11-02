@@ -1,0 +1,46 @@
+{
+  "_note": "Shape from the ApplyGuardrail API reference (bedrock-runtime 2023-09-30), written by hand on 3 Nov 2026; not yet recorded from a live guardrail (FINDINGS).",
+  "action": "GUARDRAIL_INTERVENED",
+  "actionReason": "Guardrail blocked.",
+  "assessments": [
+    {
+      "contentPolicy": {
+        "filters": [
+          {
+            "type": "PROMPT_ATTACK",
+            "confidence": "HIGH",
+            "filterStrength": "HIGH",
+            "action": "BLOCKED",
+            "detected": true
+          },
+          {
+            "type": "VIOLENCE",
+            "confidence": "NONE",
+            "filterStrength": "MEDIUM",
+            "action": "NONE",
+            "detected": false
+          }
+        ]
+      },
+      "topicPolicy": {
+        "topics": [
+          {
+            "name": "competitor_pricing",
+            "type": "DENY",
+            "action": "BLOCKED",
+            "detected": true
+          }
+        ]
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "text": "Sorry."
+    }
+  ],
+  "usage": {
+    "contentPolicyUnits": 1,
+    "topicPolicyUnits": 1
+  }
+}

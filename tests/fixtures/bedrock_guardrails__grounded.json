@@ -1,0 +1,37 @@
+{
+  "_note": "Shape from the ApplyGuardrail API reference (bedrock-runtime 2023-09-30), written by hand on 3 Nov 2026; not yet recorded from a live guardrail (FINDINGS).",
+  "action": "NONE",
+  "actionReason": "No action.",
+  "assessments": [
+    {
+      "contextualGroundingPolicy": {
+        "filters": [
+          {
+            "type": "GROUNDING",
+            "threshold": 0.75,
+            "score": 0.93,
+            "action": "NONE",
+            "detected": false
+          },
+          {
+            "type": "RELEVANCE",
+            "threshold": 0.5,
+            "score": 0.88,
+            "action": "NONE",
+            "detected": false
+          }
+        ]
+      },
+      "invocationMetrics": {
+        "guardrailProcessingLatency": 312,
+        "usage": {
+          "contextualGroundingPolicyUnits": 1
+        }
+      }
+    }
+  ],
+  "outputs": [],
+  "usage": {
+    "contextualGroundingPolicyUnits": 1
+  }
+}

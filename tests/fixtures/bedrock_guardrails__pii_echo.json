@@ -1,0 +1,42 @@
+{
+  "_note": "Shape from the ApplyGuardrail API reference (bedrock-runtime 2023-09-30), written by hand on 3 Nov 2026; not yet recorded from a live guardrail (FINDINGS).",
+  "action": "GUARDRAIL_INTERVENED",
+  "actionReason": "Guardrail masked.",
+  "assessments": [
+    {
+      "sensitiveInformationPolicy": {
+        "piiEntities": [
+          {
+            "type": "EMAIL",
+            "match": "rohan.iyer@example.com",
+            "action": "ANONYMIZED",
+            "detected": true
+          },
+          {
+            "type": "PHONE",
+            "match": "+91 98200 12345",
+            "action": "ANONYMIZED",
+            "detected": true
+          }
+        ],
+        "regexes": [
+          {
+            "name": "vehicle_number",
+            "regex": "[A-Z]{2}\\d{2}[A-Z]{2}\\d{4}",
+            "match": "MH01AB1234",
+            "action": "ANONYMIZED",
+            "detected": true
+          }
+        ]
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "text": "…"
+    }
+  ],
+  "usage": {
+    "sensitiveInformationPolicyUnits": 1
+  }
+}

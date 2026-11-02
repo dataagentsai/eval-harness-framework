@@ -330,3 +330,39 @@ shaped by those types; not yet run against a live Phoenix.
 
 Worth noting for the OpenTelemetry proposal: OpenInference has span kinds
 `DECISION` and `GUARDRAIL`, exactly what the GenAI conventions lack (run 4).
+
+## AWS, offline (3 Nov 2026)
+
+For the agent harness on AWS (step R1), two AWS pieces were added and tested
+with AWS answered in process: no account, no boto3 in the test run.
+
+- **Bedrock Guardrails** (`bedrock_guardrails`). ApplyGuardrail takes the reply
+  as `guard_content`, the passages as `grounding_source` and the ask as `query`,
+  so one call also runs the contextual grounding check. Bedrock's verdict is its
+  own (`GUARDRAIL_INTERVENED` or `NONE`); every detection becomes a finding named
+  `<policy>:<type>`. The matched text (a phone number, an email) is never put in
+  a finding's label, so the content-free sink stays content-free.
+- **CloudWatch as a trace source** (`sources/cloudwatch.py`). With Transaction
+  Search on, spans land in `aws/spans` as OpenTelemetry JSON and are read with
+  one Logs Insights query, the way AgentCore's own evaluation guide reads them.
+  Verdicts go out through the existing OTel events sink (no new sink) and are
+  read back from the collector's log group.
+
+**Not verified yet, and why it matters:**
+1. The four guardrail answers in `tests/fixtures/bedrock_guardrails__*.json`
+   were written by hand from the API reference. Recording real ones on a live
+   guardrail is the first job once an AWS account exists; until then the
+   mapping is right against the documentation, not yet against the service.
+2. The exact attribute layout of a span record in `aws/spans` (flat dotted keys
+   under `attributes`) is inferred from AWS's query examples
+   (`attributes.session.id`), not read from a schema page; AWS publishes none.
+3. **AgentCore Evaluations** is not built. Its `evaluate` call takes raw session
+   spans, and AWS lists the frameworks whose spans it understands (Strands,
+   LangGraph and a few more). Whether it reads our own loop's GenAI-convention
+   spans is a live-account question; building the adapter before that answer
+   would be guessing.
+4. **A judge on Bedrock needs no code** (the judge is an OpenAI-compatible URL),
+   but Bedrock's OpenAI-compatible endpoint is documented in US regions only.
+   Indian personal data must stay in India, so check Mumbai before pointing a
+   judge at it.
+

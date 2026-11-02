@@ -19,6 +19,9 @@ ragas = ["ragas==0.4.3", "langchain-community==0.4.1"]
 presidio = ["presidio-analyzer==2.2.364"]
 # Reading traces from a workspace-based App Insights resource.
 appinsights = ["azure-monitor-query==2.0.0", "azure-identity==1.26.0"]
+# The AWS stack: Bedrock Guardrails as a check, and CloudWatch (aws/spans) as a
+# trace source. The judge needs nothing here: it is an OpenAI-compatible URL.
+aws = ["boto3>=1.40"]
 # Writing verdicts as OpenTelemetry events, wherever the agent's telemetry goes.
 otel = ["opentelemetry-api>=1.39"]
 # The cost rules: llm-cost-explainer's rule runner, used as a library (T7). Its
@@ -51,7 +54,7 @@ files = ["src/evalharness"]
 
 [[tool.mypy.overrides]]
 # Provider SDKs are untyped or partly typed; their shapes stop at the adapter.
-module = ["azure.*", "deepeval.*", "ragas.*", "presidio_analyzer.*"]
+module = ["azure.*", "deepeval.*", "ragas.*", "presidio_analyzer.*", "boto3", "boto3.*"]
 ignore_missing_imports = true
 
 [tool.ruff]

@@ -22,6 +22,8 @@ VENDORS = (
     "langchain",
     "spacy",
     "lce",
+    "boto3",
+    "botocore",
 )
 ALLOWED: dict[str, set[str]] = {
     "adapters/azure_groundedness.py": {"azure"},
@@ -29,6 +31,8 @@ ALLOWED: dict[str, set[str]] = {
     "adapters/ragas_faithfulness.py": {"ragas"},
     "adapters/presidio_pii.py": {"presidio_analyzer"},
     "sources/app_insights.py": {"azure"},
+    "adapters/bedrock_guardrails.py": {"boto3"},
+    "sources/cloudwatch.py": {"boto3"},
     "costs.py": {"lce"},
     "judge_model.py": {"azure", "deepeval", "ragas", "openai"},
 }
