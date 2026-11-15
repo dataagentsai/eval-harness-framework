@@ -43,6 +43,7 @@ class OtelEvents:
         explain: Literal["counts", "full"] = "counts",
         synthetic: bool = False,
         agent: str = "",
+        share: float | None = None,
     ) -> None:
         from opentelemetry._logs import get_logger
 
@@ -50,6 +51,9 @@ class OtelEvents:
         self.explain = explain
         self.synthetic = synthetic
         self.agent = agent
+        self.share = share
+        """The share of conversations these checks looked at (0.1 = one in
+        ten), when they run on a sample; a report scales counts up by it."""
         """Which agent these verdicts are about, for reports over a shared workspace."""
         """Marks verdicts on test conversations, so reports can leave them out."""
 
@@ -70,6 +74,7 @@ class OtelEvents:
                 explain=self.explain,
                 synthetic=self.synthetic,
                 agent=self.agent,
+                share=self.share,
             ),
             context=context,
         )
@@ -83,6 +88,7 @@ def attributes(
     explain: str = "counts",
     synthetic: bool = False,
     agent: str = "",
+    share: float | None = None,
 ) -> dict[str, Any]:
     """The event's attributes: the conventions' names first, ours after."""
     a: dict[str, Any] = {
@@ -121,6 +127,8 @@ def attributes(
         a["evalharness.agent"] = agent
     if synthetic:
         a["evalharness.synthetic"] = True
+    if share is not None:
+        a["evalharness.sample_share"] = float(share)
     return a
 
 

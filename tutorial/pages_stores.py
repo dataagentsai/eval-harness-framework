@@ -1,12 +1,16 @@
 """Where the signals go: one store or two. The design that keeps the eval
 harness the same whether a platform has one store for everything (App Insights)
-or a detail store plus a number store (Langfuse plus Prometheus). A proposal:
-the decisions are open on PLAN.html (D15 to D18)."""
+or a detail store plus a number store (Langfuse plus Prometheus). Decisions
+T31 to T34; the routing tables on the page are produced by evalharness.stores."""
+
+from collections import Counter
+from html import escape
 
 from kit import arrow, box, fig, note, table, text
-from reg import link, page, review
+from reg import link, page, review, status
 
-from evalharness.ops_catalog import CATALOG, PROMETHEUS
+from evalharness.ops_catalog import BY_ID, CATALOG
+from evalharness.stores import DETAIL, NUMBERS, STACKS, load, plan, route
 
 W, H = 1240, 536
 
@@ -51,7 +55,24 @@ def drawing():
       "Some platforms keep everything in one store, others split detail and totals. The design that works for both.",
       short="One store or two")
 def arch_stores():
-    counters = sum(1 for x in CATALOG if PROMETHEUS in x.answered_by)
+    counters = sum(1 for x in CATALOG if x.total)
+    stacks = {"Azure (shape A)": "azure", "Open stack (shape B)": "open"}
+    tally = []
+    for name, stack in stacks.items():
+        routes = plan(load(stack))
+        by = Counter(r.role for r in routes)
+        tool = {r.role: r.tool for r in routes if r.answerable}
+        tally.append([name, f"{by[NUMBERS]} → {tool.get(NUMBERS, '—')}", f"{by[DETAIL]} → {tool.get(DETAIL, '—')}",
+                      f"{by[None]}: " + ", ".join(r.question for r in routes if not r.answerable) if by[None] else "0"])
+    examples = []
+    for qid in ("B1", "E5", "I3"):
+        for name, stack in stacks.items():
+            r = route(BY_ID[qid], load(stack))
+            where = f"{r.role} store ({r.tool})" if r.answerable else "<b>can't be answered here</b>"
+            examples.append([f"{qid} · {escape(BY_ID[qid].ask)}", name, where, escape(r.reason)])
+    files = "\n\n".join(f'<span class="c"># stacks/{n}.yaml</span>\n' + escape(
+        "\n".join(ln for ln in (STACKS / f"{n}.yaml").read_text().splitlines() if not ln.startswith("#")))
+        for n in stacks.values())
     return f"""
 <div class="text">
 <p>Think of a shop. Every sale prints a <b>receipt</b>: what was sold, when, to
@@ -96,31 +117,31 @@ shape A and shape B, and it lives in the binding file, not in the checks.</p></d
     ["Number store only, no traces", "Prometheus alone", "<b>Limited.</b> Totals only. No conversation can be opened and no rule about what the agent did can run."],
     ["Lakehouse", "MLflow traces and Delta tables on Databricks", "<b>Pursue later.</b> One SQL store fills all three roles."],
 ])}
-<h2>What a binding file would say</h2>
-<pre><span class="c"># stacks/azure.yaml (shape A)</span>
-stores:
-  detail:  {{tool: app_insights, keeps: all, words: false}}
-  numbers: {{tool: app_insights, from: spans}}       <span class="c"># counted when asked</span>
-
-<span class="c"># stacks/open.yaml (shape B)</span>
-stores:
-  detail:  {{tool: langfuse, keeps: all, words: true}}
-  numbers: {{tool: prometheus, from: collector}}     <span class="c"># added up on the way in</span></pre>
-<div class="text"><p>This is the shape only; the exact keys settle when it is built.</p></div>
-<h2>What this changes in the code</h2>
-{table(["Piece", "Today", "Change"], [
-    ["Binding file", "Names an adapter for each port", "Adds <code>stores</code>: a tool for each role, and what it can do"],
-    ["Ops question", "Lists tools by name", "States its grain (total or one conversation), how fresh, and whether it must count everything; a planner picks the role"],
-    ["Verdict writer", "Events only", "An event and a counter from one call"],
-    ["Verdict record", "Says nothing about sampling", "Carries the share of conversations that were checked"],
-    ["Trace reader", "Reads spans", "Also declares: every span or a sample, words or not, kept how long"],
-    ["Same-answer test", "None", "One recorded trace through a detail store and a number store must give the same number"],
+<h2>What the binding files say</h2>
+<div class="text"><p>These two ship with the package. <code>keeps</code> is <code>all</code> or <code>sample</code>;
+<code>words</code> says whether the conversation's text is stored; <code>from</code> says where the totals are added up.</p></div>
+<pre>{files}</pre>
+<h2>Try it: the same {len(CATALOG)} questions on two platforms</h2>
+<div class="text"><p>The planner read both files when this page was built and routed every question:</p></div>
+{table(["Platform", "Totals go to", "Conversations go to", "Can't be answered"], tally)}
+{table(["Question", "Platform", "Goes to", "Why"], examples)}
+<div class="text"><p>Azure can't answer the three questions that read the customer's words, because
+production keeps the words out of the store (decision T30). That is the honest
+answer, and the planner gives it instead of an empty chart.</p></div>
+<h2>What this changed in the code</h2>
+{table(["Piece", "Before", "Now", "State"], [
+    ["Binding file", "Named an adapter for each port", "<code>stores</code>: a tool for each role, and what it can do. A binding that can't be true is refused when loaded.", status(True)],
+    ["Ops question", "Listed tools by name", "Says whether it is a total or opens conversations; the planner picks the role", status(True)],
+    ["Verdict writer", "Events only", "An event and a counter (<code>evalharness.verdicts</code>) from one call", status(True)],
+    ["Verdict record", "Said nothing about sampling", "The event carries the share of conversations that were checked", status(True)],
+    ["Counter on a real number store", "—", "The counter is tested in memory; it hasn't been sent to a live Prometheus or App Insights yet", status(False)],
+    ["Same-answer test", "None", "One recorded trace through a detail store and a number store must give the same number", status(False)],
 ])}
 {review("arch-stores", "One store or two", [
-    "D15: Should a binding name stores by role (detail, numbers, history), as drawn? My suggestion: yes.",
-    "D16: Who adds up the counters? My suggestion: the Collector where there is one; the store at question time when it is a single store that keeps every span; never from a sample.",
-    "D17: Should every verdict be written as an event and a counter from one call? My suggestion: yes.",
-    "D18: Which shape do we present first to an Azure client? My suggestion: shape A, with shape B as the stated next step and its three triggers.",
+    ("Should a binding name stores by role (detail, numbers, history), as drawn?", "Yes (T31)."),
+    ("Who adds up the counters?", "The Collector where there is one; the store at question time when it is a single store that keeps every span; never from a sample (T32)."),
+    ("Should every verdict be written as an event and a counter from one call?", "Yes (T33)."),
+    ("Which shape do we present first to an Azure client?", "Shape A, App Insights alone, with shape B as the stated next step and its three triggers (T34)."),
 ])}
-<p class="deeper">This page is a proposal. Nothing on it is built yet except shapes A and B themselves, which the reference agent and the claims agent already run. See {link("chain", "the whole chain")} for where the stores sit.</p>
+<p class="deeper">Source: <code>src/evalharness/stores.py</code>, <code>src/evalharness/stacks/</code>, <code>src/evalharness/sinks/otel_counters.py</code>; tested in <code>tests/test_stores.py</code> and <code>tests/test_sinks_counters.py</code>. See {link("chain", "the whole chain")} for where the stores sit.</p>
 """

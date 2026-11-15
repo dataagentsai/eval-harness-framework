@@ -1,0 +1,9 @@
+# Open stack, shape B: a detail store and a number store.
+#
+# The agent sends once to an OpenTelemetry Collector. Spans and events go to
+# Langfuse; counters go to Prometheus, added up by the Collector on the way in,
+# so they miss nothing even if traces are later sampled.
+stores:
+  detail:  {tool: langfuse, keeps: all, words: true}
+  numbers: {tool: prometheus, from: collector}
+  history: {tool: duckdb}

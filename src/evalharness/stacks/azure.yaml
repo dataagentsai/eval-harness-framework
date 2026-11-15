@@ -1,0 +1,13 @@
+# Azure, shape A: one store fills both roles (T34).
+#
+# App Insights keeps every span and event; totals are counted from those spans
+# when a question is asked. Production keeps content capture off (T30), so the
+# store doesn't hold the conversation's words.
+#
+# Move to shape B (a `numbers` store fed by a Collector, e.g. managed
+# Prometheus) when alerts must run more often than every 15 minutes, when
+# traces are sampled, or when many agents share one board.
+stores:
+  detail:  {tool: app_insights, keeps: all, words: false}
+  numbers: {tool: app_insights, from: spans}
+  history: {tool: log_analytics}

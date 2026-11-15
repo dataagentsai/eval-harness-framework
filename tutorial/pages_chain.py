@@ -49,7 +49,7 @@ def drawing():
     worker = [
         ("Read traces", "rebuild conversations", "bxg"), ("Rules file", "YAML, one per agent", "bxg"),
         ("Checks", "5 patterns, 5 providers", "bxg"), ("Cost rules", f"{COST_RULES_BUILT} of {COST_RULES} built", "bxg"),
-        ("Write verdicts", "back as events", "bxg"), ("Schedule", "sampling, backfill", "bxm"),
+        ("Write verdicts", "events and counters", "bxg"), ("Schedule", "sampling, backfill", "bxm"),
     ]
     writers = [
         ("KQL", ["App Insights", "6 questions so far"], "bxg"), ("Logs Insights", ["CloudWatch"], "bxm"),

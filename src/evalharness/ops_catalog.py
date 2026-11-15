@@ -99,11 +99,17 @@ class OpsQuestion:
         return self.existing or ""
 
     @property
+    def total(self) -> bool:
+        """True when the answer is a number about all traffic (a count, rate
+        or trend), which counters can hold. False when it opens conversations
+        or reads their words, which needs every span."""
+        return not self.drill and self.needs <= _NUMERIC
+
+    @property
     def answered_by(self) -> tuple[str, ...]:
         """Trace stores can answer anything; Prometheus only numbers about
         the whole population, never one conversation or its text."""
-        numeric = not self.drill and self.needs <= _NUMERIC
-        return TRACE_STORES + ((PROMETHEUS,) if numeric else ())
+        return TRACE_STORES + ((PROMETHEUS,) if self.total else ())
 
 
 def q(id: str, ask: str, *needs: str, drill: bool = False, saved: str | None = None,
