@@ -21,6 +21,8 @@ def row(**over: Any) -> dict[str, Any]:
         "ParentId": "c" * 16,
         "Name": "agent.turn",
         "Success": True,
+        "AppRoleName": "claims-agent",
+        "SessionId": "conv-7",
         "Properties": '{"agent.turn.result": "escalated", "_MS.ResourceAttributeId": "x"}',
     }
     return {**base, **over}
@@ -35,9 +37,18 @@ START = datetime(2026, 10, 14, 14, 18, 15, 500000, tzinfo=UTC).timestamp()
         (row(), "start", START),
         (row(), "end", START + 0.25),
         (row(TimeGenerated=datetime.fromtimestamp(START, UTC)), "start", START),
-        (row(), "attributes", {"agent.turn.result": "escalated"}),  # _MS.* dropped
-        (row(Properties={"k": "v"}), "attributes", {"k": "v"}),  # already parsed
-        (row(Properties=""), "attributes", {}),
+        # _MS.* dropped; the sending service kept, as the agent's name
+        (
+            row(),
+            "attributes",
+            {
+                "service.name": "claims-agent",
+                "session.id": "conv-7",
+                "agent.turn.result": "escalated",
+            },
+        ),
+        (row(Properties={"k": "v"}, AppRoleName="", SessionId=""), "attributes", {"k": "v"}),
+        (row(Properties="", AppRoleName=None, SessionId=None), "attributes", {}),
         (row(Success=False), "error", True),
         (row(Success="False"), "error", True),
         (row(Success=True), "error", False),

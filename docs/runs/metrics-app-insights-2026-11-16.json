@@ -1,0 +1,248 @@
+{
+ "days": 29.0,
+ "vocabulary": "agent_harness",
+ "calls": 404,
+ "metrics": [
+  {
+   "metric": "turns",
+   "same": true,
+   "groups": 1,
+   "reference": {
+    "agent": {
+     "count": 104.0
+    }
+   },
+   "kql": {
+    "agent": {
+     "count": 104.0
+    }
+   }
+  },
+  {
+   "metric": "turn_error_rate",
+   "same": true,
+   "groups": 1,
+   "reference": {
+    "agent": {
+     "rate": 0.0
+    }
+   },
+   "kql": {
+    "agent": {
+     "rate": 0.0
+    }
+   }
+  },
+  {
+   "metric": "model_error_rate",
+   "same": true,
+   "groups": 1,
+   "reference": {
+    "agenttwin-scripted": {
+     "rate": 0.0
+    }
+   },
+   "kql": {
+    "agenttwin-scripted": {
+     "rate": 0.0
+    }
+   }
+  },
+  {
+   "metric": "tool_error_rate",
+   "same": true,
+   "groups": 7,
+   "reference": {
+    "request_payout": {
+     "rate": 0.6
+    },
+    "get_claim": {
+     "rate": 0.0
+    },
+    "issue_payout": {
+     "rate": 0.0
+    },
+    "get_policy": {
+     "rate": 0.0
+    },
+    "register_claim": {
+     "rate": 0.0
+    },
+    "submit_document": {
+     "rate": 0.0
+    },
+    "withdraw_claim": {
+     "rate": 0.0
+    }
+   },
+   "kql": {
+    "request_payout": {
+     "rate": 0.6
+    },
+    "get_claim": {
+     "rate": 0.0
+    },
+    "issue_payout": {
+     "rate": 0.0
+    },
+    "get_policy": {
+     "rate": 0.0
+    },
+    "register_claim": {
+     "rate": 0.0
+    },
+    "submit_document": {
+     "rate": 0.0
+    },
+    "withdraw_claim": {
+     "rate": 0.0
+    }
+   }
+  },
+  {
+   "metric": "turn_seconds",
+   "same": true,
+   "groups": 1,
+   "reference": {
+    "agent": {
+     "p50": 0.017999887466430664,
+     "p95": 0.07480001449584944,
+     "p99": 3.018380112648007
+    }
+   },
+   "kql": {
+    "agent": {
+     "p50": 0.018,
+     "p95": 0.079,
+     "p99": 3.107
+    }
+   }
+  },
+  {
+   "metric": "model_seconds",
+   "same": true,
+   "groups": 1,
+   "reference": {
+    "agenttwin-scripted": {
+     "p50": 0.003999948501586914,
+     "p95": 0.006949973106384266,
+     "p99": 0.042519915103912335
+    }
+   },
+   "kql": {
+    "agenttwin-scripted": {
+     "p50": 0.004,
+     "p95": 0.007,
+     "p99": 0.049
+    }
+   }
+  },
+  {
+   "metric": "tool_seconds",
+   "same": true,
+   "groups": 7,
+   "reference": {
+    "request_payout": {
+     "p50": 0.03750002384185791,
+     "p95": 3.093650019168854,
+     "p99": 3.094730026721954
+    },
+    "get_claim": {
+     "p50": 0.002000093460083008,
+     "p95": 0.003000020980834961,
+     "p99": 0.00420998334884643
+    },
+    "issue_payout": {
+     "p50": 0.002000093460083008,
+     "p95": 0.002450060844421386,
+     "p99": 0.002890028953552247
+    },
+    "get_policy": {
+     "p50": 0.002000093460083008,
+     "p95": 0.002000093460083008,
+     "p99": 0.002000093460083008
+    },
+    "register_claim": {
+     "p50": 0.002000093460083008,
+     "p95": 0.0027500391006469727,
+     "p99": 0.0029500246047973635
+    },
+    "submit_document": {
+     "p50": 0.002000093460083008,
+     "p95": 0.002000093460083008,
+     "p99": 0.002000093460083008
+    },
+    "withdraw_claim": {
+     "p50": 0.002000093460083008,
+     "p95": 0.002000093460083008,
+     "p99": 0.002000093460083008
+    }
+   },
+   "kql": {
+    "request_payout": {
+     "p50": 0.036,
+     "p95": 3.095,
+     "p99": 3.095
+    },
+    "get_claim": {
+     "p50": 0.002,
+     "p95": 0.003,
+     "p99": 0.005
+    },
+    "issue_payout": {
+     "p50": 0.002,
+     "p95": 0.003,
+     "p99": 0.003
+    },
+    "get_policy": {
+     "p50": 0.002,
+     "p95": 0.002,
+     "p99": 0.002
+    },
+    "register_claim": {
+     "p50": 0.002,
+     "p95": 0.003,
+     "p99": 0.003
+    },
+    "submit_document": {
+     "p50": 0.002,
+     "p95": 0.002,
+     "p99": 0.002
+    },
+    "withdraw_claim": {
+     "p50": 0.002,
+     "p95": 0.002,
+     "p99": 0.002
+    }
+   }
+  },
+  {
+   "metric": "time_by_step",
+   "same": true,
+   "groups": 2,
+   "reference": {
+    "model": {
+     "seconds": 0.8689987659454346
+    },
+    "tool": {
+     "seconds": 6.758007526397705
+    }
+   },
+   "kql": {
+    "model": {
+     "seconds": 0.869
+    },
+    "tool": {
+     "seconds": 6.758
+    }
+   }
+  },
+  {
+   "metric": "slowest_turns",
+   "same": true,
+   "groups": 20,
+   "reference": null,
+   "kql": null
+  }
+ ]
+}

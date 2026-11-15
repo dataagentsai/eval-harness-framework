@@ -39,6 +39,8 @@ COLUMNS = (
     "Name",
     "Success",
     "Properties",
+    "AppRoleName",
+    "SessionId",
 )
 """Exactly what is read: nothing else leaves the workspace."""
 
@@ -135,7 +137,14 @@ def spans_of(rows: Iterable[Mapping[str, Any]]) -> Iterator[Span]:
             name=str(row["Name"]),
             start=started,
             end=started + float(row.get("DurationMs") or 0) / 1000,
-            attributes={k: v for k, v in properties.items() if not k.startswith("_MS.")},
+            # Two attributes Azure keeps in columns of their own, not in
+            # Properties: the sending service (which agent it is) and the
+            # conversation id (`session.id` arrives as `SessionId`).
+            attributes={
+                **({"service.name": str(row["AppRoleName"])} if row.get("AppRoleName") else {}),
+                **({"session.id": str(row["SessionId"])} if row.get("SessionId") else {}),
+                **{k: v for k, v in properties.items() if not k.startswith("_MS.")},
+            },
             error=str(row.get("Success")).lower() == "false",
         )
 

@@ -331,6 +331,16 @@ shaped by those types; not yet run against a live Phoenix.
 Worth noting for the OpenTelemetry proposal: OpenInference has span kinds
 `DECISION` and `GUARDRAIL`, exactly what the GenAI conventions lack (run 4).
 
+## Correction, 16 Nov 2026: the conversation id was there
+
+Run 4b reported that none of FNOL's deployed turns had a conversation id. That
+was our reader's gap. The Azure Monitor exporter moves `session.id` into App
+Insights' own `SessionId` column, and `sources/app_insights.py` only read
+`Properties`. On 16 Nov all 104 turns in the workspace had `SessionId` and none
+had a `session.id` property. The reader now reads the column (and `AppRoleName`
+as the sending service). The 13-14 Oct turns have aged out of the 30-day
+workspace, so they can't be rechecked.
+
 ## AWS, offline (3 Nov 2026)
 
 For the agent harness on AWS (step R1), two AWS pieces were added and tested

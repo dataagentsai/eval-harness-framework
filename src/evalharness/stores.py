@@ -149,26 +149,33 @@ class Route:
 
 def route(q: OpsQuestion, s: Stores) -> Route:
     """The cheapest role that can answer `q` on this platform, or why none can."""
+    return pick(s, total=q.total, words=CONTENT in q.needs, id=q.id)
+
+
+def pick(s: Stores, *, total: bool, words: bool = False, id: str = "") -> Route:
+    """The rule behind `route`, for anything that is a total or opens
+    conversations (an ops question, a metric). `words` is True when the
+    answer reads what was said."""
     d = s.detail
-    if not q.total:
+    if not total:
         if d is None:
-            return Route(q.id, None, None, "no detail store: a conversation can't be opened")
-        if CONTENT in q.needs and not d.words:
-            return Route(q.id, None, None, "the detail store doesn't keep the words")
+            return Route(id, None, None, "no detail store: a conversation can't be opened")
+        if words and not d.words:
+            return Route(id, None, None, "the detail store doesn't keep the words")
         if d.keeps == SAMPLE:
             why = "from the kept sample only: some conversations are missing"
-            return Route(q.id, DETAIL, d.tool, why)
-        return Route(q.id, DETAIL, d.tool, "opens the conversations")
+            return Route(id, DETAIL, d.tool, why)
+        return Route(id, DETAIL, d.tool, "opens the conversations")
     if s.numbers is not None and s.counts_everything:
         how = "counted from the spans when asked" if s.numbers.source == SPANS else "from counters"
-        return Route(q.id, NUMBERS, s.numbers.tool, how)
+        return Route(id, NUMBERS, s.numbers.tool, how)
     if d is None:
-        return Route(q.id, None, None, "no store holds this total")
+        return Route(id, None, None, "no store holds this total")
     if d.keeps == ALL:
-        return Route(q.id, DETAIL, d.tool, "counted from the spans when asked")
+        return Route(id, DETAIL, d.tool, "counted from the spans when asked")
     if d.share is not None:
-        return Route(q.id, DETAIL, d.tool, f"scaled up from a {d.share:.0%} sample", 1 / d.share)
-    return Route(q.id, None, None, "traces are sampled and nothing counts every request")
+        return Route(id, DETAIL, d.tool, f"scaled up from a {d.share:.0%} sample", 1 / d.share)
+    return Route(id, None, None, "traces are sampled and nothing counts every request")
 
 
 def plan(s: Stores) -> list[Route]:

@@ -9,6 +9,7 @@ from kit import arrow, box, fig, note, path, table, text
 from live import ROOT
 from reg import link, page, review
 
+from evalharness.metrics import METRICS
 from evalharness.ops_catalog import CATALOG
 
 W, H = 1240, 1136
@@ -52,8 +53,8 @@ def drawing():
         ("Write verdicts", "events and counters", "bxg"), ("Schedule", "sampling, backfill", "bxm"),
     ]
     writers = [
-        ("KQL", ["App Insights", "6 questions so far"], "bxg"), ("Logs Insights", ["CloudWatch"], "bxm"),
-        ("PromQL", ["Prometheus"], "bxm"), ("SQL", ["Databricks, others"], "bxm"),
+        ("KQL", ["App Insights", "run on a live workspace"], "bxg"), ("Logs Insights", ["CloudWatch"], "bxm"),
+        ("PromQL", ["Prometheus", "run in its checker"], "bxs"), ("SQL", ["DuckDB today"], "bxg"),
     ]
     screens = [
         ("Weekly report", ["one page, from verdicts"], "bxg"), ("Grafana board", ["one portable template"], "bxm"),
@@ -104,7 +105,7 @@ def drawing():
         zone(754, 152, "4 · THE COMMON QUESTIONS: ONE LIST FOR EVERY AGENT"),
         box(30, 796, 230, 92, f"{len(CATALOG)} ops questions", ["the list is written;", f"{built} are answered today"], "bxg"),
         arrow(260, 842, 300, 842),
-        box(300, 796, 230, 92, "Metric definitions", ["what to count, which filter,", "split by what"], "bxm"),
+        box(300, 796, 230, 92, "Metric definitions", ["what to count, how,", f"split by what: {len(METRICS)} so far"], "bxg"),
         arrow(530, 842, 570, 842),
         text(570, 808, "one small query writer per store language", "sm"),
         "".join(box(570 + 163 * i, 818, 150, 70, t, s, k) for i, (t, s, k) in enumerate(writers)),
@@ -155,7 +156,7 @@ isn't ours. Green is ours and built. A dashed white box is ours and not built ye
      "No. Each store has its own query language.", "One reader per store. App Insights is run live; CloudWatch and Phoenix are built and wait for a live run; the rest are not built."],
     ["4 · The common questions", "One list of what ops asks of any agent. Each question becomes a definition, and a small query writer turns it into the store's language.",
      "The list and the definitions, yes. The query writer, no.",
-     link("cat-ops", f"{len(CATALOG)} questions") + f": {status['built']} answered, {status['partly']} partly, {status['not built']} not yet. Definitions are the next thing to build."],
+     link("cat-ops", f"{len(CATALOG)} questions") + f": {status['built']} answered, {status['partly']} partly, {status['not built']} not yet. " + link("arch-metrics", f"{len(METRICS)} metric definitions") + " are written, with query writers for KQL, PromQL and SQL."],
     ["5 · What people see", "The client's own screens. We ship what goes on them: a report, a dashboard template, alert rules.",
      "The content, yes. The screen is theirs.", link("trace-report", "Weekly report") + ": built. Dashboard templates and alerts: not built."],
 ])}

@@ -82,7 +82,7 @@ def test_prometheus_answers_only_population_numbers(
 
 
 @pytest.mark.parametrize(
-    ("qid", "built"), [("E5", True), ("F5", True), ("A1", False), ("L1", False)]
+    ("qid", "built"), [("E5", True), ("F5", True), ("B1", True), ("A1", False), ("L1", False)]
 )
 def test_built_means_a_saved_question_exists(qid: str, built: bool) -> None:
     assert BY_ID[qid].built is built
@@ -96,7 +96,9 @@ def test_built_means_a_saved_question_exists(qid: str, built: bool) -> None:
         ("K3", "built"),
         ("C6", "partly"),
         ("J1", "partly"),
-        ("A1", "not built"),
+        ("A1", "partly"),
+        ("B3", "built"),
+        ("A2", "not built"),
         ("L1", "not built"),
     ],
 )
