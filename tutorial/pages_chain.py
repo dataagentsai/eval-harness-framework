@@ -20,7 +20,7 @@ STORES = [
     ("App Insights", "Azure", "g"), ("CloudWatch", "AWS", "y"),
     ("Phoenix", "open source", "y"), ("Trace file", "OTLP, any collector", "g"),
     ("Langfuse", "open source", "n"), ("LangSmith", "LangChain", "n"),
-    ("MLflow traces", "Databricks", "n"), ("Prometheus", "numbers only", "n"),
+    ("MLflow traces", "Databricks", "n"), ("Prometheus", "optional: totals only", "n"),
 ]
 
 
@@ -159,6 +159,7 @@ isn't ours. Green is ours and built. A dashed white box is ours and not built ye
     ["5 · What people see", "The client's own screens. We ship what goes on them: a report, a dashboard template, alert rules.",
      "The content, yes. The screen is theirs.", link("trace-report", "Weekly report") + ": built. Dashboard templates and alerts: not built."],
 ])}
+<div class="text"><p>Prometheus sits in row 3 as an optional second store for totals. Some platforms keep detail and totals in one store, others in two: see {link("arch-stores", "one store or two")}.</p></div>
 {note("Why two contracts make it reusable", "<p>The middle of the chain can't be generic, because Azure, AWS and Databricks each store traces their own way. So we fix the two ends instead. Row 2 fixes <b>what goes in</b>. Row 4 fixes <b>what is asked</b>. Between them, a platform needs only a reader, a writer and a query writer.</p>")}
 <h2>What every agent gets, and what each agent still writes</h2>
 <div class="text"><p>The framework does the parts that are the same for every agent. A team adds
