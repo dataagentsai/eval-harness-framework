@@ -28,7 +28,7 @@ PUBLISH = "--publish" in sys.argv
 HOME = '<a class="home" href="https://cleandataengineering.ai/">cleandataengineering.ai</a>'
 if PUBLISH:
     OUT = Path(sys.argv[sys.argv.index("--publish") + 1]).expanduser()
-SECTIONS = ["pages_start", "pages_arch", "pages_hooks", "pages_governance", "pages_costs", "pages_outputs", "pages_session", "pages_patterns",
+SECTIONS = ["pages_start", "pages_arch", "pages_chain", "pages_hooks", "pages_governance", "pages_costs", "pages_outputs", "pages_session", "pages_patterns",
             "pages_yaml", "pages_traces", "pages_realrun", "pages_verdicts", "pages_report", "pages_catalog", "pages_ops_questions", "pages_requirements", "pages_design",
             "pages_review"]
 
@@ -43,6 +43,11 @@ EXTRA_CSS = r"""
 @media (max-width:900px){.pair{grid-template-columns:1fr}}
 .pair>div>h3{margin-top:0}
 table.res td:first-child{white-space:nowrap;width:1%}
+/* status colours on the whole-chain drawing */
+.bxg{stroke:var(--ink);stroke-width:2}.pf-bxg{fill:#C5E8B5}
+.sb,.sg,.sy,.sn{stroke:#222;stroke-width:1.5}.sb{fill:#D3E6F7}.sg{fill:#C5E8B5}.sy{fill:#FFE59A}.sn{fill:#fff;stroke-dasharray:3 2}
+/* a big drawing gets a wider page; the text keeps its reading width */
+.wrap:has(figure.big){max-width:1340px}
 """
 
 TABS = [("index", "Start"), ("arch", "Architecture"), ("session", "Sessions"), ("patterns", "Five patterns"),
