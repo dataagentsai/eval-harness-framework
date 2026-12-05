@@ -137,8 +137,8 @@ svg #ah path{fill:var(--muted)}
   <a href="#t5"><span class="pill doing">In progress</span> <span class="pill me">v1 (6 built rules)</span><b>Tier 5</b>Cost pack (36 rules)</a>
   <a href="#t6"><span class="pill next">Planned</span> <span class="pill me">v1 (Presidio only)</span><b>Tier 6</b>Security pack</a>
   <a href="#t7"><span class="pill later">Later</span> <span class="pill me">v2</span><b>Tier 7</b>Host adapters</a>
-  <a href="#t8"><span class="pill later">Later</span> <span class="pill me">v3</span><b>Tier 8</b>Fit into existing tools</a>
-  <a href="#t9"><span class="pill later">Later</span> <span class="pill me">v4</span><b>Tier 9</b>Semantic layer + conversation</a>
+  <a href="#t8"><span class="pill doing">In progress</span> <span class="pill me">v3 (packs built)</span><b>Tier 8</b>Fit into existing tools</a>
+  <a href="#t9"><span class="pill doing">In progress</span> <span class="pill me">v4 (built, not run live)</span><b>Tier 9</b>Semantic layer + conversation</a>
   <a href="#t10"><span class="pill later">Later</span> <span class="pill me">v2</span><b>Tier 10</b>Proof on someone else's agent</a>
   <a href="#t11"><span class="pill later">Later</span> <span class="pill me">v4</span><b>Tier 11</b>Publish</a>
 </div>
@@ -283,15 +283,16 @@ svg #ah path{fill:var(--muted)}
 </div>
 
 <div class="card" id="t8">
-  <div class="tierhead"><h3>Tier 8 · Fit into tools teams already use</h3><span class="pill later">Later</span></div>
+  <div class="tierhead"><h3>Tier 8 · Fit into tools teams already use</h3><span class="pill doing">In progress</span></div>
   <ul class="tasks">
 <li><span class="pill me">Claude</span><span>LangSmith: read runs in, write results back as feedback on the same run.</span></li>
     <li class="ok"><span class="pill done">Done</span><span>App Insights: read spans and verdicts with KQL; verdicts written as <code>gen_ai.evaluation.result</code> events (Tier 4). Metrics still to do.</span></li>
-    <li><span class="pill me">Claude</span><span>Prometheus metrics plus a Grafana dashboard template.</span></li>
-    <li><span class="pill me">Claude</span><span>Rule templates: the same "score fell three days running" rule in KQL (Azure Monitor alerts) and in PromQL (Prometheus alerts).</span></li>
-    <li><span class="pill me">Claude</span><span>App Insights workbook template.</span></li>
-    <li><span class="pill me">Claude</span><span>Alert sinks: Teams webhook, ServiceNow.</span></li>
-    <li><span class="pill me">Claude</span><span>The loop's later steps: push to review queues, read human labels, judge agreement, failures into golden datasets, weekly report template.</span></li>
+    <li class="ok"><span class="pill done">Done</span><span>Grafana dashboard template (<code>packs/grafana</code>, from <code>evalharness.boards</code>): four rows, 20 panels, over the GenAI duration histogram and the verdict counter. Imported into Grafana 13.3.2 over a backfilled Prometheus: 19 of 19 panel queries return data. 5 Dec.</span></li>
+    <li class="ok"><span class="pill done">Done</span><span>Alert rules (<code>evalharness.alerting</code>): 7 rules, including "score fell three days running" and "checks stopped", in PromQL and KQL, with a plain-Python reference. Each fires and stays quiet as intended in <code>promtool</code>; all 8 queries matched the reference live on App Insights; Azure accepted all 7 rules. Azure log alerts look back only 2 days, so the three-day rule runs in the worker (<code>scripts/daily_rules.py</code>) and Azure fires on its event. 5 Dec.</span></li>
+    <li class="ok"><span class="pill done">Done</span><span>App Insights workbook (<code>packs/azure</code>, the same board in KQL, for GenAI and agent-harness span names, plus an ARM template). Deployed to a check workspace; all 20 queries ran; 11 of 11 numbers matched the reference. Found: KQL percentiles are nearest-rank, not interpolated. 5 Dec.</span></li>
+    <li class="ok"><span class="pill done">Done</span><span>Alert sinks (<code>sinks/alerts.py</code>, <code>scripts/alert_relay.py</code>): Alertmanager and Azure webhooks read as one alert shape; Teams Adaptive Card; one ServiceNow incident per problem (open, note, resolve, by <code>correlation_id</code>). Alertmanager pages Teams itself (example config shipped). Tested against recorded API shapes; not yet run on a real channel or instance. 5 Dec.</span></li>
+    <li class="ok"><span class="pill done">Done</span><span>Findings (<code>evalharness.findings</code>): repeats grouped into one finding with a lifecycle (new, ongoing, resolved, regressed, snoozed, accepted); never resolved by silence; only new and regressed alert. 5 Dec.</span></li>
+    <li><span class="pill me">Claude</span><span>The loop's later steps: push to review queues, read human labels, judge agreement, failures into golden datasets.</span></li>
     <li><span class="pill me">Claude</span><span>One shared eval worker deployment per environment; onboarding an agent is YAML only.</span></li>
     <li><span class="pill me">Claude</span><span>Governance pack: data flow per adapter, redaction before judges, local-only mode, a pre-written security review.</span></li>
     <li><span class="pill you">You</span><span>A free LangSmith account and key, if you want this tested against the real service.</span></li>
@@ -299,11 +300,11 @@ svg #ah path{fill:var(--muted)}
 </div>
 
 <div class="card" id="t9">
-  <div class="tierhead"><h3>Tier 9 · Semantic layer and conversation</h3><span class="pill later">Later</span></div>
+  <div class="tierhead"><h3>Tier 9 · Semantic layer and conversation</h3><span class="pill doing">In progress</span></div>
   <p>We don't build a semantic engine or a chat UI. We write metric definitions, plus one small MCP server, so the client's own chat tool can answer correctly. See <a href="#convo">Conversation design</a>.</p>
   <ul class="tasks">
-    <li><span class="pill me">Claude</span><span>Metric definitions such as "obligation failure rate", "promise not kept", "eval cost share", in Cube and in Databricks Metric Views.</span></li>
-    <li><span class="pill me">Claude</span><span>MCP server with <code>list_metrics</code>, <code>query</code>, <code>compare</code>, <code>top_findings</code>, <code>explain_finding</code>. Read-only, runs as the asking user, never writes SQL.</span></li>
+    <li class="ok"><span class="pill done">Done</span><span>Metric definitions (<code>evalharness.semantic</code>, <code>packs/cube</code>, <code>packs/databricks</code>): 26 measures, including obligation failure rate, the six saved questions, eval cost share; one SQL expression each, tested in DuckDB against the metric and score references. Not yet loaded into a running Cube or a Databricks warehouse (the CLI login has expired). 5 Dec.</span></li>
+    <li class="ok"><span class="pill done">Done</span><span>MCP server (<code>evalharness.mcp_server</code>, SDK 2.x) with <code>list_metrics</code>, <code>query</code>, <code>compare</code>, <code>top_findings</code>, <code>explain_finding</code>: read-only tools over a read-only store; accepts names only and refuses anything else. Reads the DuckDB history store; an App Insights back end is still to do. 5 Dec.</span></li>
     <li><span class="pill both">Together</span><span>Test from Claude and from Teams with your ops-style questions.</span></li>
     <li class="ok"><span class="pill done">Done</span><span>Decision: the MCP server is the conversation layer (T18).</span></li>
   </ul>
@@ -956,6 +957,7 @@ alert_sinks:  [azure_monitor_alerts, teams]
 
 <h2 id="log">Change log</h2>
 <div class="tbl"><table>
+<tr><td>5 Dec 2026</td><td>Insights packs built and proved (Tiers 8–9): <code>scores</code>, the board (<code>boards</code>) as Grafana dashboard and Azure Workbook, 7 alert rules (<code>alerting</code>) in PromQL and KQL, alert sinks (Teams, ServiceNow, relay), findings lifecycle, semantic-layer measures for Cube and Databricks Metric Views, the read-only MCP server, and <code>packs/</code> generated from the definitions (a test fails when stale). Live: App Insights 11/11 same answers, 8/8 alerts, 20/20 workbook queries, workbook deployed, 7 Azure rules created and removed; Grafana 13 + Prometheus 3 locally, 19/19 panels with data, 7/7 rules healthy. Found: Azure log alerts look back 2 days, so the three-day rule runs in the worker; KQL percentiles are nearest-rank; Grafana 13 (Homebrew) needs the Prometheus plugin installed. 691 tests. Not yet live: Cube, Databricks, Alertmanager, a real Teams or ServiceNow.</td></tr>
 <tr><td>5 Dec 2026</td><td>The family plan now has goals G1–G9 and tiers A–E (clean-ai-engineering/TODO.md, "Start here"). This framework's items there: T-145 (every trace format converted into OpenTelemetry GenAI), T-146 (cost output in FOCUS columns), T-151 (guardrail benchmark), T-159 (one rule compiled into three tools), T-163 (adopt ATR as the security rule family; a market scan found security rules taken, but quality, domain and cost rules compiled into the client's tools still open, and no one ships cost-rule packs), T-168 (the 62 ops questions: mark what each platform already answers, build only the rest; groups A, B, H and L first, for the support agent's production proof). Position: the content layer on top of the platforms' own eval engines. No code change.</td></tr>
 <tr><td>16 Nov 2026</td><td>Metric definitions (<code>evalharness.metrics</code>): 9 metrics for errors and speed, each written once and turned into KQL, PromQL and SQL by a writer; a plain-Python reference; two span vocabularies (GenAI conventions, the reference harness); the counter contract (the GenAI duration histogram). Same-answer tests: SQL in DuckDB and PromQL in promtool, in the suite; KQL on FNOL's live App Insights (404 steps, 9 of 9 metrics the same; test traffic from 19 Oct). The planner now picks the language per platform. Ops questions: 12 built, 7 partly, 43 not built. <b>Correction to run 4b:</b> App Insights keeps the conversation id in the <code>SessionId</code> column, not among the attributes; all 104 turns had it. The reader now reads it (and <code>AppRoleName</code> as the agent), so “no conversation ids” was our reader's gap, not the agent's. Also found: <code>kind</code> is a reserved word in KQL. Not built: a Collector setup producing these counters, a live Prometheus run, CloudWatch and Langfuse writers, the Grafana board. Tutorial page “One question, three languages”. 549 tests.</td></tr>
 <tr><td>16 Nov 2026</td><td>D15 to D18 taken as T31 to T34 and built: <code>evalharness.stores</code> (roles, the two shipped stacks <code>azure</code> and <code>open</code>, a planner that routes all 62 ops questions and refuses a total from sampled traces), <code>sinks.otel_counters</code> (the <code>evalharness.verdicts</code> counter, labels that never name a conversation), <code>sinks.FanOut</code> (event and counter from one call), the sample share on the verdict event. On Azure 3 questions that read the customer's words are reported as not answerable (T30). The counter is tested in memory only, not yet on a live number store. Next: metric definitions and the query writers. 496 tests.</td></tr>
