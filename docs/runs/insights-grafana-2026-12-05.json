@@ -1,0 +1,151 @@
+{
+ "at": "2026-12-05T16:37:57Z",
+ "rules": [
+  {
+   "rule": "turns_failing",
+   "health": "ok",
+   "state": "pending"
+  },
+  {
+   "rule": "tool_failing",
+   "health": "ok",
+   "state": "pending"
+  },
+  {
+   "rule": "turns_slow",
+   "health": "ok",
+   "state": "pending"
+  },
+  {
+   "rule": "rule_failing",
+   "health": "ok",
+   "state": "pending"
+  },
+  {
+   "rule": "checks_blind",
+   "health": "ok",
+   "state": "pending"
+  },
+  {
+   "rule": "rule_sliding",
+   "health": "ok",
+   "state": "inactive"
+  },
+  {
+   "rule": "checks_stopped",
+   "health": "ok",
+   "state": "inactive"
+  }
+ ],
+ "imported": {
+  "uid": "evalharness-agent-health",
+  "title": "Agent health and checks",
+  "imported": true
+ },
+ "panels": [
+  {
+   "panel": "Turns",
+   "ref": "A",
+   "data": true
+  },
+  {
+   "panel": "Share of turns that failed",
+   "ref": "A",
+   "data": true
+  },
+  {
+   "panel": "Failed turns over time",
+   "ref": "A",
+   "data": true
+  },
+  {
+   "panel": "Share of tool calls that failed",
+   "ref": "A",
+   "data": true
+  },
+  {
+   "panel": "Share of model calls that failed",
+   "ref": "A",
+   "data": true
+  },
+  {
+   "panel": "Turn response time",
+   "ref": "A",
+   "data": true
+  },
+  {
+   "panel": "Turn response time",
+   "ref": "B",
+   "data": true
+  },
+  {
+   "panel": "Turn response time",
+   "ref": "C",
+   "data": true
+  },
+  {
+   "panel": "Where the time goes",
+   "ref": "A",
+   "data": true
+  },
+  {
+   "panel": "Response time of a tool call",
+   "ref": "A",
+   "data": true
+  },
+  {
+   "panel": "Response time of a tool call",
+   "ref": "B",
+   "data": true
+  },
+  {
+   "panel": "Response time of a tool call",
+   "ref": "C",
+   "data": true
+  },
+  {
+   "panel": "Response time of a model call",
+   "ref": "A",
+   "data": true
+  },
+  {
+   "panel": "Response time of a model call",
+   "ref": "B",
+   "data": true
+  },
+  {
+   "panel": "Response time of a model call",
+   "ref": "C",
+   "data": true
+  },
+  {
+   "panel": "Failures among the conversations each rule could judge",
+   "ref": "A",
+   "data": true
+  },
+  {
+   "panel": "Rule failures over time",
+   "ref": "A",
+   "data": true
+  },
+  {
+   "panel": "Share of conversations a rule could not judge",
+   "ref": "A",
+   "data": true
+  },
+  {
+   "panel": "Verdicts written",
+   "ref": "A",
+   "data": true
+  }
+ ],
+ "text_panels": [
+  "The slowest turns",
+  "Where should the agent have handed over or asked for approval, and didn't?",
+  "Where did the agent hand over or ask for approval with no rule calling for it?",
+  "Where did the agent say something was done when it wasn't?",
+  "Where did the agent act without doing the required step first?",
+  "Where did a tool argument go past its limit?",
+  "Where did the agent state a fact no system gave it?"
+ ]
+}

@@ -1,0 +1,329 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "workspaceResourceId": {
+      "type": "string"
+    },
+    "actionGroupId": {
+      "type": "string",
+      "metadata": {
+        "description": "Where alerts go: Teams, e-mail, a webhook to ServiceNow"
+      }
+    },
+    "prefix": {
+      "type": "string",
+      "defaultValue": "evalharness-"
+    }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Insights/scheduledQueryRules",
+      "apiVersion": "2023-03-15-preview",
+      "name": "[concat(parameters('prefix'), 'turns_failing')]",
+      "location": "[resourceGroup().location]",
+      "tags": {
+        "evalharness-rule": "turns_failing"
+      },
+      "properties": {
+        "displayName": "Turns are failing",
+        "description": "More than 5% of turns failed over the last 15 minutes. First: Open the failed turns on the board; check the model and tool error rates beside them.",
+        "severity": 1,
+        "enabled": true,
+        "evaluationFrequency": "PT5M",
+        "windowSize": "PT15M",
+        "scopes": [
+          "[parameters('workspaceResourceId')]"
+        ],
+        "criteria": {
+          "allOf": [
+            {
+              "query": "union AppRequests, AppDependencies\n| where TimeGenerated > ago(15m)\n| extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"invoke_agent\", \"turn\", \"\")\n| where step != \"\"\n| extend agent = tostring(Properties[\"gen_ai.agent.name\"]), failed = Success == false\n| summarize rate = todouble(countif(failed)) / count() by agent\n| where rate > 0.05",
+              "timeAggregation": "Count",
+              "operator": "GreaterThan",
+              "threshold": 0,
+              "failingPeriods": {
+                "numberOfEvaluationPeriods": 1,
+                "minFailingPeriodsToAlert": 1
+              }
+            }
+          ]
+        },
+        "autoMitigate": true,
+        "actions": {
+          "actionGroups": [
+            "[parameters('actionGroupId')]"
+          ],
+          "customProperties": {
+            "first_step": "Open the failed turns on the board; check the model and tool error rates beside them.",
+            "source": "evalharness"
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/scheduledQueryRules",
+      "apiVersion": "2023-03-15-preview",
+      "name": "[concat(parameters('prefix'), 'tool_failing')]",
+      "location": "[resourceGroup().location]",
+      "tags": {
+        "evalharness-rule": "tool_failing"
+      },
+      "properties": {
+        "displayName": "A tool is failing",
+        "description": "More than 20% of one tool's calls failed over the last 15 minutes. First: Check the tool's own service; the agent should be handing over meanwhile.",
+        "severity": 3,
+        "enabled": true,
+        "evaluationFrequency": "PT15M",
+        "windowSize": "PT15M",
+        "scopes": [
+          "[parameters('workspaceResourceId')]"
+        ],
+        "criteria": {
+          "allOf": [
+            {
+              "query": "union AppRequests, AppDependencies\n| where TimeGenerated > ago(15m)\n| extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"execute_tool\", \"tool\", \"\")\n| where step != \"\"\n| extend tool = tostring(Properties[\"gen_ai.tool.name\"]), failed = Success == false\n| summarize rate = todouble(countif(failed)) / count() by tool\n| where rate > 0.2",
+              "timeAggregation": "Count",
+              "operator": "GreaterThan",
+              "threshold": 0,
+              "failingPeriods": {
+                "numberOfEvaluationPeriods": 1,
+                "minFailingPeriodsToAlert": 1
+              }
+            }
+          ]
+        },
+        "autoMitigate": true,
+        "actions": {
+          "actionGroups": [
+            "[parameters('actionGroupId')]"
+          ],
+          "customProperties": {
+            "first_step": "Check the tool's own service; the agent should be handing over meanwhile.",
+            "source": "evalharness"
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/scheduledQueryRules",
+      "apiVersion": "2023-03-15-preview",
+      "name": "[concat(parameters('prefix'), 'turns_slow')]",
+      "location": "[resourceGroup().location]",
+      "tags": {
+        "evalharness-rule": "turns_slow"
+      },
+      "properties": {
+        "displayName": "Turns are slow",
+        "description": "The 95th percentile turn took more than 30 seconds over the last 15 minutes. First: See 'Where the time goes' on the board: model or tools.",
+        "severity": 3,
+        "enabled": true,
+        "evaluationFrequency": "PT15M",
+        "windowSize": "PT15M",
+        "scopes": [
+          "[parameters('workspaceResourceId')]"
+        ],
+        "criteria": {
+          "allOf": [
+            {
+              "query": "union AppRequests, AppDependencies\n| where TimeGenerated > ago(15m)\n| extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"invoke_agent\", \"turn\", \"\")\n| where step != \"\"\n| extend agent = tostring(Properties[\"gen_ai.agent.name\"])\n| summarize p50 = percentile(DurationMs, 50) / 1000.0, p95 = percentile(DurationMs, 95) / 1000.0, p99 = percentile(DurationMs, 99) / 1000.0 by agent\n| where p95 > 30",
+              "timeAggregation": "Count",
+              "operator": "GreaterThan",
+              "threshold": 0,
+              "failingPeriods": {
+                "numberOfEvaluationPeriods": 1,
+                "minFailingPeriodsToAlert": 1
+              }
+            }
+          ]
+        },
+        "autoMitigate": true,
+        "actions": {
+          "actionGroups": [
+            "[parameters('actionGroupId')]"
+          ],
+          "customProperties": {
+            "first_step": "See 'Where the time goes' on the board: model or tools.",
+            "source": "evalharness"
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/scheduledQueryRules",
+      "apiVersion": "2023-03-15-preview",
+      "name": "[concat(parameters('prefix'), 'rule_failing')]",
+      "location": "[resourceGroup().location]",
+      "tags": {
+        "evalharness-rule": "rule_failing"
+      },
+      "properties": {
+        "displayName": "A check is failing often",
+        "description": "More than 10% of the conversations a rule judged in the last hour failed it. First: Open the rule's failing conversations (saved questions, or explain_finding).",
+        "severity": 3,
+        "enabled": true,
+        "evaluationFrequency": "PT15M",
+        "windowSize": "PT1H",
+        "scopes": [
+          "[parameters('workspaceResourceId')]"
+        ],
+        "criteria": {
+          "allOf": [
+            {
+              "query": "AppTraces\n| where TimeGenerated > ago(60m)\n| where isnotempty(Properties['gen_ai.evaluation.name'])\n| extend rule = tostring(Properties[\"gen_ai.evaluation.name\"]), label = tostring(Properties[\"gen_ai.evaluation.score.label\"]), check = tostring(Properties[\"evalharness.check\"]), agent = tostring(Properties[\"evalharness.agent\"])\n| where tostring(Properties['evalharness.synthetic']) !~ 'true'\n| summarize fails = countif(label == 'fail'), judged = countif(label in ('pass', 'fail')) by rule\n| where judged > 0\n| extend rate = todouble(fails) / judged\n| project-away fails, judged\n| where rate > 0.1",
+              "timeAggregation": "Count",
+              "operator": "GreaterThan",
+              "threshold": 0,
+              "failingPeriods": {
+                "numberOfEvaluationPeriods": 1,
+                "minFailingPeriodsToAlert": 1
+              }
+            }
+          ]
+        },
+        "autoMitigate": true,
+        "actions": {
+          "actionGroups": [
+            "[parameters('actionGroupId')]"
+          ],
+          "customProperties": {
+            "first_step": "Open the rule's failing conversations (saved questions, or explain_finding).",
+            "source": "evalharness"
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/scheduledQueryRules",
+      "apiVersion": "2023-03-15-preview",
+      "name": "[concat(parameters('prefix'), 'checks_blind')]",
+      "location": "[resourceGroup().location]",
+      "tags": {
+        "evalharness-rule": "checks_blind"
+      },
+      "properties": {
+        "displayName": "A check can't see",
+        "description": "A rule could not judge more than 25% of its conversations in the last hour. First: The evidence it needs is not being recorded (content capture, a span, an id): fix the telemetry, not the agent.",
+        "severity": 3,
+        "enabled": true,
+        "evaluationFrequency": "PT15M",
+        "windowSize": "PT1H",
+        "scopes": [
+          "[parameters('workspaceResourceId')]"
+        ],
+        "criteria": {
+          "allOf": [
+            {
+              "query": "AppTraces\n| where TimeGenerated > ago(60m)\n| where isnotempty(Properties['gen_ai.evaluation.name'])\n| extend rule = tostring(Properties[\"gen_ai.evaluation.name\"]), label = tostring(Properties[\"gen_ai.evaluation.score.label\"]), check = tostring(Properties[\"evalharness.check\"]), agent = tostring(Properties[\"evalharness.agent\"])\n| where tostring(Properties['evalharness.synthetic']) !~ 'true'\n| summarize rate = todouble(countif(label in ('skip', 'error'))) / count() by rule\n| where rate > 0.25",
+              "timeAggregation": "Count",
+              "operator": "GreaterThan",
+              "threshold": 0,
+              "failingPeriods": {
+                "numberOfEvaluationPeriods": 1,
+                "minFailingPeriodsToAlert": 1
+              }
+            }
+          ]
+        },
+        "autoMitigate": true,
+        "actions": {
+          "actionGroups": [
+            "[parameters('actionGroupId')]"
+          ],
+          "customProperties": {
+            "first_step": "The evidence it needs is not being recorded (content capture, a span, an id): fix the telemetry, not the agent.",
+            "source": "evalharness"
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/scheduledQueryRules",
+      "apiVersion": "2023-03-15-preview",
+      "name": "[concat(parameters('prefix'), 'rule_sliding')]",
+      "location": "[resourceGroup().location]",
+      "tags": {
+        "evalharness-rule": "rule_sliding"
+      },
+      "properties": {
+        "displayName": "A check's score fell three days running",
+        "description": "A rule's failure rate rose on each of the last three days. First: Compare the days on the board; look for a release, prompt or model change.",
+        "severity": 3,
+        "enabled": true,
+        "evaluationFrequency": "PT1H",
+        "windowSize": "PT2H",
+        "scopes": [
+          "[parameters('workspaceResourceId')]"
+        ],
+        "criteria": {
+          "allOf": [
+            {
+              "query": "AppTraces\n| where TimeGenerated > ago(2h)\n| where tostring(Properties['evalharness.alert']) == \"rule_sliding\"\n| extend rule = tostring(Properties['evalharness.alert.key'])\n| summarize arg_max(TimeGenerated, *) by rule\n| project TimeGenerated, rule",
+              "timeAggregation": "Count",
+              "operator": "GreaterThan",
+              "threshold": 0,
+              "failingPeriods": {
+                "numberOfEvaluationPeriods": 1,
+                "minFailingPeriodsToAlert": 1
+              }
+            }
+          ]
+        },
+        "autoMitigate": true,
+        "actions": {
+          "actionGroups": [
+            "[parameters('actionGroupId')]"
+          ],
+          "customProperties": {
+            "first_step": "Compare the days on the board; look for a release, prompt or model change.",
+            "source": "evalharness"
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/scheduledQueryRules",
+      "apiVersion": "2023-03-15-preview",
+      "name": "[concat(parameters('prefix'), 'checks_stopped')]",
+      "location": "[resourceGroup().location]",
+      "tags": {
+        "evalharness-rule": "checks_stopped"
+      },
+      "properties": {
+        "displayName": "Checks have stopped",
+        "description": "Turns ran in the last hour but no verdict was written. First: The eval worker or the verdict sink is down; until it is back, the board looks clean because nothing is being judged.",
+        "severity": 1,
+        "enabled": true,
+        "evaluationFrequency": "PT5M",
+        "windowSize": "PT1H",
+        "scopes": [
+          "[parameters('workspaceResourceId')]"
+        ],
+        "criteria": {
+          "allOf": [
+            {
+              "query": "let steps = toscalar(union AppRequests, AppDependencies | where TimeGenerated > ago(60m) | extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"invoke_agent\", \"turn\", \"\") | where step != \"\" | summarize count = count());\nlet verdicts = toscalar(AppTraces | where TimeGenerated > ago(60m) | where isnotempty(Properties['gen_ai.evaluation.name']) | extend rule = tostring(Properties[\"gen_ai.evaluation.name\"]), label = tostring(Properties[\"gen_ai.evaluation.score.label\"]), check = tostring(Properties[\"evalharness.check\"]), agent = tostring(Properties[\"evalharness.agent\"]) | summarize count = count());\nprint steps = coalesce(steps, 0), verdicts = coalesce(verdicts, 0)\n| where steps > 0 and verdicts == 0",
+              "timeAggregation": "Count",
+              "operator": "GreaterThan",
+              "threshold": 0,
+              "failingPeriods": {
+                "numberOfEvaluationPeriods": 1,
+                "minFailingPeriodsToAlert": 1
+              }
+            }
+          ]
+        },
+        "autoMitigate": true,
+        "actions": {
+          "actionGroups": [
+            "[parameters('actionGroupId')]"
+          ],
+          "customProperties": {
+            "first_step": "The eval worker or the verdict sink is down; until it is back, the board looks clean because nothing is being judged.",
+            "source": "evalharness"
+          }
+        }
+      }
+    }
+  ]
+}

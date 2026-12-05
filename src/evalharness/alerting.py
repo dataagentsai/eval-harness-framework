@@ -20,6 +20,14 @@ Four kinds of rule:
 - `BLIND`   is an `ABOVE` on the could-not-judge share, kept apart because its
   fix is different (the evidence is missing, not the agent wrong).
 
+Azure log alerts look back at most two days (found creating the rules on 5
+Dec 2026: `overrideQueryTimeRange` stops at 2,880 minutes), so a `ROSE` rule
+can't be a log alert's own query there. The eval worker runs it instead
+(`scripts/daily_rules.py`: `fires` over verdicts read back from App Insights,
+which has no such limit) and writes an `evalharness.alert` event when it
+holds; the Azure rule fires on that event (`azure_kql`). Prometheus runs it
+natively.
+
 The two writers can't express time identically. Prometheus compares rolling
 windows (the last 24 hours against the 24 before); KQL compares calendar days
 in UTC, today so far included. Thresholds and durations are the same.
@@ -27,14 +35,18 @@ in UTC, today so far included. Thresholds and durations are the same.
 
 from __future__ import annotations
 
+import itertools
 import json
-from collections.abc import Sequence
+import math
+from collections import defaultdict
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
 import yaml
 
 from evalharness import metrics, scores
+from evalharness.report import Verdict
 
 ABOVE, ROSE, SILENT = "above", "rose", "silent"
 PAGE, TICKET = "page", "ticket"
@@ -267,13 +279,46 @@ def _iso(window: str) -> str:
     return f"PT{m}M"
 
 
+EVENT = "evalharness.alert"
+"""What the eval worker writes when a rule it runs for a tool holds."""
+AZURE_LOOKBACK_DAYS = 2
+
+
+def azure_kql(rule: AlertRule) -> str:
+    """The query the Azure log alert runs: the rule's own KQL when it fits in
+    two days, otherwise the worker's alert events for it."""
+    if rule.kind != ROSE or rule.days + 1 <= AZURE_LOOKBACK_DAYS:
+        return kql(rule)
+    return "\n".join(
+        [
+            "AppTraces",
+            "| where TimeGenerated > ago(2h)",
+            f"| where tostring(Properties['{EVENT}']) == {json.dumps(rule.id)}",
+            "| extend rule = tostring(Properties['evalharness.alert.key'])",
+            "| summarize arg_max(TimeGenerated, *) by rule",
+            "| project TimeGenerated, rule",
+        ]
+    )
+
+
+def event(rule: AlertRule, key: tuple[str, ...]) -> dict[str, Any]:
+    """The `evalharness.alert` event's attributes for one group that alerts."""
+    return {
+        EVENT: rule.id,
+        "evalharness.alert.key": ",".join(key),
+        "evalharness.alert.severity": rule.severity,
+        "evalharness.schema": "1",
+    }
+
+
 def azure_rules(rules: Sequence[AlertRule] = RULES) -> dict[str, Any]:
     """An ARM template of Azure Monitor log alert rules (scheduled query rules)
     over one Log Analytics workspace, each sent to one action group."""
     resources: list[dict[str, Any]] = []
     for r in rules:
+        worker = azure_kql(r) != kql(r)
         every = "PT1H" if r.kind == ROSE else "PT5M" if r.severity == PAGE else "PT15M"
-        window = "P1D" if r.kind == ROSE else _iso(r.window)
+        window = "PT2H" if worker else _iso(r.window)
         resources.append(
             {
                 "type": "Microsoft.Insights/scheduledQueryRules",
@@ -287,14 +332,12 @@ def azure_rules(rules: Sequence[AlertRule] = RULES) -> dict[str, Any]:
                     "severity": AZURE_SEVERITY[r.severity],
                     "enabled": True,
                     "evaluationFrequency": every,
-                    # The query sets its own time range; the window only bounds it.
-                    "windowSize": window if r.kind != ROSE else "P2D",
-                    "overrideQueryTimeRange": "P4D" if r.kind == ROSE else None,
+                    "windowSize": window,
                     "scopes": ["[parameters('workspaceResourceId')]"],
                     "criteria": {
                         "allOf": [
                             {
-                                "query": kql(r),
+                                "query": azure_kql(r),
                                 "timeAggregation": "Count",
                                 "operator": "GreaterThan",
                                 "threshold": 0,
@@ -313,9 +356,6 @@ def azure_rules(rules: Sequence[AlertRule] = RULES) -> dict[str, Any]:
                 },
             }
         )
-        props: dict[str, Any] = resources[-1]["properties"]
-        if props["overrideQueryTimeRange"] is None:
-            del props["overrideQueryTimeRange"]
     return {
         "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
         "contentVersion": "1.0.0.0",
@@ -335,3 +375,52 @@ def azure_rules(rules: Sequence[AlertRule] = RULES) -> dict[str, Any]:
 
 def azure_json(rules: Sequence[AlertRule] = RULES) -> str:
     return json.dumps(azure_rules(rules), indent=2) + "\n"
+
+
+# ------------------------------------------------------------- reference
+
+
+def fires(
+    rule: AlertRule,
+    calls: Iterable[metrics.Call],
+    verdicts: Iterable[Verdict],
+    now: float,
+) -> set[tuple[str, ...]]:
+    """What should alert at `now`, worked out in plain Python, the way the KQL
+    version decides it (calendar days in UTC for `ROSE`): one key per group
+    that alerts, `()` when the rule has no groups. `lasting` is not applied:
+    it is when the alert is sent, not whether the condition holds."""
+    since = now - _minutes(rule.window) * 60
+    recent_calls = [c for c in calls if since < c.start <= now]
+    recent = [v for v in verdicts if since < v.at <= now]
+    if rule.kind == ABOVE:
+        if rule.is_score:
+            got = scores.answer(scores.BY_ID[rule.metric], recent)
+        else:
+            got = metrics.answer(metrics.BY_ID[rule.metric], recent_calls)
+        return {k for k, v in got.items() if v[rule.value] > rule.threshold}
+    if rule.kind == ROSE:
+        today = math.floor(now / DAY) * DAY
+        first = today - rule.days * DAY
+        by_day: dict[tuple[str, ...], dict[float, list[Verdict]]] = defaultdict(dict)
+        for v in verdicts:
+            if first <= v.at <= now:
+                day = math.floor(v.at / DAY) * DAY
+                by_day[(v.rule,)].setdefault(day, []).append(v)
+        out = set()
+        s = scores.BY_ID[rule.metric]
+        for key, days in by_day.items():
+            rates = [
+                got[key]["rate"]
+                for _, vs in sorted(days.items())
+                if key in (got := scores.answer(s, vs))
+            ]
+            last = rates[-(rule.days + 1) :]
+            if len(last) == rule.days + 1 and all(a < b for a, b in itertools.pairwise(last)):
+                out.add(key)
+        return out
+    turns = [c for c in recent_calls if c.kind in metrics.BY_ID[rule.metric].kinds]
+    return {()} if turns and not recent else set()
+
+
+DAY = 86_400.0

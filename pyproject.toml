@@ -24,6 +24,12 @@ appinsights = ["azure-monitor-query==2.0.0", "azure-identity==1.26.0"]
 aws = ["boto3>=1.40"]
 # Writing verdicts as OpenTelemetry events, wherever the agent's telemetry goes.
 otel = ["opentelemetry-api>=1.39"]
+# The history store's measures run in DuckDB (tests, the MCP server's local store).
+history = ["duckdb>=1.1"]
+# The conversation layer: the read-only MCP server (SDK 2.x).
+mcp = ["mcp>=2.3", "duckdb>=1.1"]
+# Sending to App Insights from our own jobs (the daily rule runner, live checks).
+appinsights-write = ["azure-monitor-opentelemetry-exporter>=1.0.0b40", "opentelemetry-sdk>=1.39"]
 # The cost rules: llm-cost-explainer's rule runner, used as a library (T7). Its
 # repository is private for now, so this extra installs only with access to it;
 # nothing else depends on it.
@@ -54,7 +60,7 @@ files = ["src/evalharness"]
 
 [[tool.mypy.overrides]]
 # Provider SDKs are untyped or partly typed; their shapes stop at the adapter.
-module = ["azure.*", "deepeval.*", "ragas.*", "presidio_analyzer.*", "boto3", "boto3.*"]
+module = ["azure.*", "deepeval.*", "ragas.*", "presidio_analyzer.*", "boto3", "boto3.*", "duckdb", "duckdb.*"]
 ignore_missing_imports = true
 
 [tool.ruff]

@@ -283,6 +283,11 @@ def kql(
 ) -> str:
     """The metric over App Insights' span tables, for the last `minutes`.
 
+    Percentiles here are KQL's `percentile()`: a sample value near the rank,
+    estimated, not interpolated between neighbours as `answer` does. With an
+    even count the two can differ, within the gap between the neighbouring
+    values (seen live on 5 Dec 2026: a median of 0.25 s against 0.35 s).
+
     A dashboard passes `when` (the filter after `TimeGenerated`, `{TimeRange}`
     in an Azure Workbook) instead of `minutes`, `agent` to keep one agent
     (`*` keeps all), and `bin` to split the answer by time for a chart."""

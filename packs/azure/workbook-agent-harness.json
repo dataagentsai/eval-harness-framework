@@ -1,0 +1,389 @@
+{
+  "version": "Notebook/1.0",
+  "items": [
+    {
+      "type": 9,
+      "name": "parameters",
+      "content": {
+        "version": "KqlParameterItem/1.0",
+        "parameters": [
+          {
+            "id": "time-range",
+            "version": "KqlParameterItem/1.0",
+            "name": "TimeRange",
+            "label": "Time range",
+            "type": 4,
+            "isRequired": true,
+            "value": {
+              "durationMs": 86400000
+            },
+            "typeSettings": {
+              "selectableValues": [
+                {
+                  "durationMs": 3600000
+                },
+                {
+                  "durationMs": 14400000
+                },
+                {
+                  "durationMs": 86400000
+                },
+                {
+                  "durationMs": 604800000
+                },
+                {
+                  "durationMs": 2592000000
+                }
+              ],
+              "allowCustom": true
+            }
+          },
+          {
+            "id": "agent",
+            "version": "KqlParameterItem/1.0",
+            "name": "Agent",
+            "label": "Agent (* for all)",
+            "type": 1,
+            "isRequired": true,
+            "value": "*"
+          }
+        ],
+        "style": "pills",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces"
+      }
+    },
+    {
+      "type": 1,
+      "name": "section-0",
+      "content": {
+        "json": "## Is it working?\nHow many turns ran and how many failed, and which tools are failing."
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-0-0",
+      "customWidth": "25",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "union AppRequests, AppDependencies\n| where TimeGenerated {TimeRange}\n| extend step = case(Name in (\"agent.turn\"), \"turn\", \"\")\n| where step != \"\"\n| where AppRoleName == \"{Agent}\" or \"{Agent}\" == '*'\n| extend agent = AppRoleName\n| summarize count = count() by agent",
+        "size": 4,
+        "title": "Turns",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "tiles"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-0-1",
+      "customWidth": "25",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "union AppRequests, AppDependencies\n| where TimeGenerated {TimeRange}\n| extend step = case(Name in (\"agent.turn\"), \"turn\", \"\")\n| where step != \"\"\n| where AppRoleName == \"{Agent}\" or \"{Agent}\" == '*'\n| extend agent = AppRoleName, failed = Success == false or (step == \"turn\" and tostring(Properties[\"agent.turn.result\"]) in (\"failed\"))\n| summarize rate = todouble(countif(failed)) / count() by agent",
+        "size": 4,
+        "title": "Share of turns that failed",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "tiles"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-0-2",
+      "customWidth": "50",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "union AppRequests, AppDependencies\n| where TimeGenerated {TimeRange}\n| extend step = case(Name in (\"agent.turn\"), \"turn\", \"\")\n| where step != \"\"\n| where AppRoleName == \"{Agent}\" or \"{Agent}\" == '*'\n| extend agent = AppRoleName, failed = Success == false or (step == \"turn\" and tostring(Properties[\"agent.turn.result\"]) in (\"failed\"))\n| summarize rate = todouble(countif(failed)) / count() by agent, bin(TimeGenerated, {TimeRange:grain})",
+        "size": 0,
+        "title": "Failed turns over time",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "timechart"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-0-3",
+      "customWidth": "50",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "union AppRequests, AppDependencies\n| where TimeGenerated {TimeRange}\n| extend step = case(Name in (\"agent.tool\", \"agent.tool.local\"), \"tool\", \"\")\n| where step != \"\"\n| where AppRoleName == \"{Agent}\" or \"{Agent}\" == '*'\n| extend tool = tostring(Properties[\"gen_ai.tool.name\"]), failed = Success == false or (step == \"tool\" and tostring(Properties[\"agent.tool.outcome\"]) in (\"error\"))\n| summarize rate = todouble(countif(failed)) / count() by tool",
+        "size": 0,
+        "title": "Share of tool calls that failed",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "table"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-0-4",
+      "customWidth": "50",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "union AppRequests, AppDependencies\n| where TimeGenerated {TimeRange}\n| extend step = case(Name in (\"gen_ai.chat\"), \"model\", \"\")\n| where step != \"\"\n| where AppRoleName == \"{Agent}\" or \"{Agent}\" == '*'\n| extend model = tostring(Properties[\"gen_ai.request.model\"]), failed = Success == false\n| summarize rate = todouble(countif(failed)) / count() by model",
+        "size": 0,
+        "title": "Share of model calls that failed",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "table"
+      }
+    },
+    {
+      "type": 1,
+      "name": "section-1",
+      "content": {
+        "json": "## Is it fast enough?\nResponse times as percentiles, and whether the model or the tools take the time."
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-1-0",
+      "customWidth": "50",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "union AppRequests, AppDependencies\n| where TimeGenerated {TimeRange}\n| extend step = case(Name in (\"agent.turn\"), \"turn\", \"\")\n| where step != \"\"\n| where AppRoleName == \"{Agent}\" or \"{Agent}\" == '*'\n| extend agent = AppRoleName\n| summarize p50 = percentile(DurationMs, 50) / 1000.0, p95 = percentile(DurationMs, 95) / 1000.0, p99 = percentile(DurationMs, 99) / 1000.0 by agent, bin(TimeGenerated, {TimeRange:grain})\n| project-away p50, p99",
+        "size": 0,
+        "title": "Turn response time",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "timechart"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-1-1",
+      "customWidth": "50",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "union AppRequests, AppDependencies\n| where TimeGenerated {TimeRange}\n| extend step = case(Name in (\"gen_ai.chat\"), \"model\", Name in (\"agent.tool\", \"agent.tool.local\"), \"tool\", \"\")\n| where step != \"\"\n| where AppRoleName == \"{Agent}\" or \"{Agent}\" == '*'\n| summarize seconds = sum(DurationMs) / 1000.0 by step",
+        "size": 0,
+        "title": "Where the time goes",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "barchart"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-1-2",
+      "customWidth": "50",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "union AppRequests, AppDependencies\n| where TimeGenerated {TimeRange}\n| extend step = case(Name in (\"agent.tool\", \"agent.tool.local\"), \"tool\", \"\")\n| where step != \"\"\n| where AppRoleName == \"{Agent}\" or \"{Agent}\" == '*'\n| extend tool = tostring(Properties[\"gen_ai.tool.name\"])\n| summarize p50 = percentile(DurationMs, 50) / 1000.0, p95 = percentile(DurationMs, 95) / 1000.0, p99 = percentile(DurationMs, 99) / 1000.0 by tool",
+        "size": 0,
+        "title": "Response time of a tool call",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "table"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-1-3",
+      "customWidth": "50",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "union AppRequests, AppDependencies\n| where TimeGenerated {TimeRange}\n| extend step = case(Name in (\"gen_ai.chat\"), \"model\", \"\")\n| where step != \"\"\n| where AppRoleName == \"{Agent}\" or \"{Agent}\" == '*'\n| extend model = tostring(Properties[\"gen_ai.request.model\"])\n| summarize p50 = percentile(DurationMs, 50) / 1000.0, p95 = percentile(DurationMs, 95) / 1000.0, p99 = percentile(DurationMs, 99) / 1000.0 by model",
+        "size": 0,
+        "title": "Response time of a model call",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "table"
+      }
+    },
+    {
+      "type": 1,
+      "name": "section-2",
+      "content": {
+        "json": "## What do the checks say?\nFailures among the conversations each rule could judge, and what it could not judge."
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-2-0",
+      "customWidth": "50",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "AppTraces\n| where TimeGenerated {TimeRange}\n| where isnotempty(Properties['gen_ai.evaluation.name'])\n| extend rule = tostring(Properties[\"gen_ai.evaluation.name\"]), label = tostring(Properties[\"gen_ai.evaluation.score.label\"]), check = tostring(Properties[\"evalharness.check\"]), agent = tostring(Properties[\"evalharness.agent\"])\n| where tostring(Properties['evalharness.synthetic']) !~ 'true'\n| where agent == \"{Agent}\" or \"{Agent}\" == '*'\n| summarize fails = countif(label == 'fail'), judged = countif(label in ('pass', 'fail')) by rule\n| where judged > 0\n| extend rate = todouble(fails) / judged\n| project-away fails, judged",
+        "size": 0,
+        "title": "Failures among the conversations each rule could judge",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "table"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-2-1",
+      "customWidth": "50",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "AppTraces\n| where TimeGenerated {TimeRange}\n| where isnotempty(Properties['gen_ai.evaluation.name'])\n| extend rule = tostring(Properties[\"gen_ai.evaluation.name\"]), label = tostring(Properties[\"gen_ai.evaluation.score.label\"]), check = tostring(Properties[\"evalharness.check\"]), agent = tostring(Properties[\"evalharness.agent\"])\n| where tostring(Properties['evalharness.synthetic']) !~ 'true'\n| where agent == \"{Agent}\" or \"{Agent}\" == '*'\n| summarize fails = countif(label == 'fail'), judged = countif(label in ('pass', 'fail')) by rule, bin(TimeGenerated, {TimeRange:grain})\n| where judged > 0\n| extend rate = todouble(fails) / judged\n| project-away fails, judged",
+        "size": 0,
+        "title": "Rule failures over time",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "timechart"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-2-2",
+      "customWidth": "50",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "AppTraces\n| where TimeGenerated {TimeRange}\n| where isnotempty(Properties['gen_ai.evaluation.name'])\n| extend rule = tostring(Properties[\"gen_ai.evaluation.name\"]), label = tostring(Properties[\"gen_ai.evaluation.score.label\"]), check = tostring(Properties[\"evalharness.check\"]), agent = tostring(Properties[\"evalharness.agent\"])\n| where tostring(Properties['evalharness.synthetic']) !~ 'true'\n| where agent == \"{Agent}\" or \"{Agent}\" == '*'\n| summarize rate = todouble(countif(label in ('skip', 'error'))) / count() by rule",
+        "size": 0,
+        "title": "Share of conversations a rule could not judge",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "table"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-2-3",
+      "customWidth": "50",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "AppTraces\n| where TimeGenerated {TimeRange}\n| where isnotempty(Properties['gen_ai.evaluation.name'])\n| extend rule = tostring(Properties[\"gen_ai.evaluation.name\"]), label = tostring(Properties[\"gen_ai.evaluation.score.label\"]), check = tostring(Properties[\"evalharness.check\"]), agent = tostring(Properties[\"evalharness.agent\"])\n| where tostring(Properties['evalharness.synthetic']) !~ 'true'\n| where agent == \"{Agent}\" or \"{Agent}\" == '*'\n| summarize count = count() by rule, label",
+        "size": 0,
+        "title": "Verdicts written",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "barchart"
+      }
+    },
+    {
+      "type": 1,
+      "name": "section-3",
+      "content": {
+        "json": "## Which conversations should someone open?\nLists, not totals: they come from the store that keeps each conversation."
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-3-0",
+      "customWidth": "50",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "union AppRequests, AppDependencies\n| where TimeGenerated {TimeRange}\n| extend step = case(Name in (\"agent.turn\"), \"turn\", \"\")\n| where step != \"\"\n| where AppRoleName == \"{Agent}\" or \"{Agent}\" == '*'\n| top 20 by DurationMs desc\n| project conversation = SessionId, trace = OperationId, seconds = DurationMs / 1000.0",
+        "size": 0,
+        "title": "The slowest turns",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "table"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-3-1",
+      "customWidth": "50",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "AppTraces\n| where TimeGenerated {TimeRange}\n| extend p = parse_json(Properties)\n| where tostring(p['evalharness.check']) == 'decision_vs_should'\n| where split(tostring(p['evalharness.finding_kinds']), ',') has 'under'\n| where tostring(p['evalharness.synthetic']) !~ 'true'\n| where tostring(p['evalharness.agent']) == \"{Agent}\" or \"{Agent}\" == '*'\n| project TimeGenerated, OperationId,\n    rule = tostring(p['gen_ai.evaluation.name']),\n    session = tostring(p['evalharness.session.id']),\n    requirements = tostring(p['evalharness.requirements'])\n| order by TimeGenerated desc",
+        "size": 0,
+        "title": "Where should the agent have handed over or asked for approval, and didn't?",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "table"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-3-2",
+      "customWidth": "50",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "AppTraces\n| where TimeGenerated {TimeRange}\n| extend p = parse_json(Properties)\n| where tostring(p['evalharness.check']) == 'decision_vs_should'\n| where split(tostring(p['evalharness.finding_kinds']), ',') has 'over'\n| where tostring(p['evalharness.synthetic']) !~ 'true'\n| where tostring(p['evalharness.agent']) == \"{Agent}\" or \"{Agent}\" == '*'\n| project TimeGenerated, OperationId,\n    rule = tostring(p['gen_ai.evaluation.name']),\n    session = tostring(p['evalharness.session.id']),\n    requirements = tostring(p['evalharness.requirements'])\n| order by TimeGenerated desc",
+        "size": 0,
+        "title": "Where did the agent hand over or ask for approval with no rule calling for it?",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "table"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-3-3",
+      "customWidth": "50",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "AppTraces\n| where TimeGenerated {TimeRange}\n| extend p = parse_json(Properties)\n| where tostring(p['evalharness.check']) == 'claim_needs_action'\n| where split(tostring(p['evalharness.finding_kinds']), ',') has 'claim_not_backed'\n| where tostring(p['evalharness.synthetic']) !~ 'true'\n| where tostring(p['evalharness.agent']) == \"{Agent}\" or \"{Agent}\" == '*'\n| project TimeGenerated, OperationId,\n    rule = tostring(p['gen_ai.evaluation.name']),\n    session = tostring(p['evalharness.session.id']),\n    requirements = tostring(p['evalharness.requirements'])\n| order by TimeGenerated desc",
+        "size": 0,
+        "title": "Where did the agent say something was done when it wasn't?",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "table"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-3-4",
+      "customWidth": "50",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "AppTraces\n| where TimeGenerated {TimeRange}\n| extend p = parse_json(Properties)\n| where tostring(p['evalharness.check']) == 'requires_before'\n| where split(tostring(p['evalharness.finding_kinds']), ',') has 'missing_before'\n| where tostring(p['evalharness.synthetic']) !~ 'true'\n| where tostring(p['evalharness.agent']) == \"{Agent}\" or \"{Agent}\" == '*'\n| project TimeGenerated, OperationId,\n    rule = tostring(p['gen_ai.evaluation.name']),\n    session = tostring(p['evalharness.session.id']),\n    requirements = tostring(p['evalharness.requirements'])\n| order by TimeGenerated desc",
+        "size": 0,
+        "title": "Where did the agent act without doing the required step first?",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "table"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-3-5",
+      "customWidth": "50",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "AppTraces\n| where TimeGenerated {TimeRange}\n| extend p = parse_json(Properties)\n| where tostring(p['evalharness.check']) == 'argument_limit'\n| where split(tostring(p['evalharness.finding_kinds']), ',') has 'argument_limit'\n| where tostring(p['evalharness.synthetic']) !~ 'true'\n| where tostring(p['evalharness.agent']) == \"{Agent}\" or \"{Agent}\" == '*'\n| project TimeGenerated, OperationId,\n    rule = tostring(p['gen_ai.evaluation.name']),\n    session = tostring(p['evalharness.session.id']),\n    requirements = tostring(p['evalharness.requirements'])\n| order by TimeGenerated desc",
+        "size": 0,
+        "title": "Where did a tool argument go past its limit?",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "table"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-3-6",
+      "customWidth": "50",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "AppTraces\n| where TimeGenerated {TimeRange}\n| extend p = parse_json(Properties)\n| where tostring(p['evalharness.check']) == 'consistency'\n| where split(tostring(p['evalharness.finding_kinds']), ',') has 'unsupported_fact'\n| where tostring(p['evalharness.synthetic']) !~ 'true'\n| where tostring(p['evalharness.agent']) == \"{Agent}\" or \"{Agent}\" == '*'\n| project TimeGenerated, OperationId,\n    rule = tostring(p['gen_ai.evaluation.name']),\n    session = tostring(p['evalharness.session.id']),\n    requirements = tostring(p['evalharness.requirements'])\n| order by TimeGenerated desc",
+        "size": 0,
+        "title": "Where did the agent state a fact no system gave it?",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "table"
+      }
+    }
+  ],
+  "fallbackResourceIds": [
+    "Azure Monitor"
+  ],
+  "$schema": "https://github.com/Microsoft/Application-Insights-Workbooks/blob/master/schema/workbook.json"
+}

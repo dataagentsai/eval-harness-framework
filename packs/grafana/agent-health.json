@@ -1,0 +1,882 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_PROMETHEUS",
+      "label": "Prometheus",
+      "type": "datasource",
+      "pluginId": "prometheus",
+      "pluginName": "Prometheus"
+    }
+  ],
+  "uid": "evalharness-agent-health",
+  "title": "Agent health and checks",
+  "description": "evalharness board 1.1: steps from the GenAI duration histogram, checks from evalharness_verdicts_total.",
+  "tags": [
+    "evalharness",
+    "agents",
+    "genai"
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "templating": {
+    "list": [
+      {
+        "name": "agent",
+        "label": "Agent",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "query": {
+          "query": "label_values(gen_ai_client_operation_duration_seconds_count, gen_ai_agent_name)",
+          "refId": "agent"
+        },
+        "definition": "label_values(gen_ai_client_operation_duration_seconds_count, gen_ai_agent_name)",
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "refresh": 2
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Is it working?",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "title": "Turns",
+      "description": "evalharness metric `turns`",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "sum by (gen_ai_agent_name) (increase(gen_ai_client_operation_duration_seconds_count{gen_ai_operation_name=~\"invoke_agent\", gen_ai_agent_name=~\"$agent\"}[$__range]))",
+          "instant": true,
+          "range": false,
+          "format": "time_series",
+          "legendFormat": "{{gen_ai_agent_name}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "id": 2,
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 1
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Share of turns that failed",
+      "description": "evalharness metric `turn_error_rate`; answers ops questions A1, A3",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "(sum by (gen_ai_agent_name) (increase(gen_ai_client_operation_duration_seconds_count{gen_ai_operation_name=~\"invoke_agent\", gen_ai_agent_name=~\"$agent\", error_type!=\"\"}[$__range])) or sum by (gen_ai_agent_name) (increase(gen_ai_client_operation_duration_seconds_count{gen_ai_operation_name=~\"invoke_agent\", gen_ai_agent_name=~\"$agent\"}[$__range])) * 0) / sum by (gen_ai_agent_name) (increase(gen_ai_client_operation_duration_seconds_count{gen_ai_operation_name=~\"invoke_agent\", gen_ai_agent_name=~\"$agent\"}[$__range]))",
+          "instant": true,
+          "range": false,
+          "format": "time_series",
+          "legendFormat": "{{gen_ai_agent_name}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "id": 3,
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 6,
+        "y": 1
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Failed turns over time",
+      "description": "evalharness metric `turn_error_rate`; answers ops questions A1, A3",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "(sum by (gen_ai_agent_name) (increase(gen_ai_client_operation_duration_seconds_count{gen_ai_operation_name=~\"invoke_agent\", gen_ai_agent_name=~\"$agent\", error_type!=\"\"}[$__rate_interval])) or sum by (gen_ai_agent_name) (increase(gen_ai_client_operation_duration_seconds_count{gen_ai_operation_name=~\"invoke_agent\", gen_ai_agent_name=~\"$agent\"}[$__rate_interval])) * 0) / sum by (gen_ai_agent_name) (increase(gen_ai_client_operation_duration_seconds_count{gen_ai_operation_name=~\"invoke_agent\", gen_ai_agent_name=~\"$agent\"}[$__rate_interval]))",
+          "instant": false,
+          "range": true,
+          "format": "time_series",
+          "legendFormat": "{{gen_ai_agent_name}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "id": 4,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 1
+      }
+    },
+    {
+      "type": "table",
+      "title": "Share of tool calls that failed",
+      "description": "evalharness metric `tool_error_rate`; answers ops questions A3, D1",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "(sum by (gen_ai_tool_name) (increase(gen_ai_client_operation_duration_seconds_count{gen_ai_operation_name=~\"execute_tool\", gen_ai_agent_name=~\"$agent\", error_type!=\"\"}[$__range])) or sum by (gen_ai_tool_name) (increase(gen_ai_client_operation_duration_seconds_count{gen_ai_operation_name=~\"execute_tool\", gen_ai_agent_name=~\"$agent\"}[$__range])) * 0) / sum by (gen_ai_tool_name) (increase(gen_ai_client_operation_duration_seconds_count{gen_ai_operation_name=~\"execute_tool\", gen_ai_agent_name=~\"$agent\"}[$__range]))",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "legendFormat": "{{gen_ai_tool_name}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            }
+          }
+        }
+      ],
+      "id": 5,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 9
+      }
+    },
+    {
+      "type": "table",
+      "title": "Share of model calls that failed",
+      "description": "evalharness metric `model_error_rate`; answers ops questions A3",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "(sum by (gen_ai_request_model) (increase(gen_ai_client_operation_duration_seconds_count{gen_ai_operation_name=~\"chat\", gen_ai_agent_name=~\"$agent\", error_type!=\"\"}[$__range])) or sum by (gen_ai_request_model) (increase(gen_ai_client_operation_duration_seconds_count{gen_ai_operation_name=~\"chat\", gen_ai_agent_name=~\"$agent\"}[$__range])) * 0) / sum by (gen_ai_request_model) (increase(gen_ai_client_operation_duration_seconds_count{gen_ai_operation_name=~\"chat\", gen_ai_agent_name=~\"$agent\"}[$__range]))",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "legendFormat": "{{gen_ai_request_model}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            }
+          }
+        }
+      ],
+      "id": 6,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 9
+      }
+    },
+    {
+      "id": 7,
+      "type": "row",
+      "title": "Is it fast enough?",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 17
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Turn response time",
+      "description": "evalharness metric `turn_seconds`; answers ops questions B1",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "histogram_quantile(0.5, sum by (le, gen_ai_agent_name) (rate(gen_ai_client_operation_duration_seconds_bucket{gen_ai_operation_name=~\"invoke_agent\", gen_ai_agent_name=~\"$agent\"}[$__rate_interval])))",
+          "instant": false,
+          "range": true,
+          "format": "time_series",
+          "legendFormat": "{{gen_ai_agent_name}} p50"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, gen_ai_agent_name) (rate(gen_ai_client_operation_duration_seconds_bucket{gen_ai_operation_name=~\"invoke_agent\", gen_ai_agent_name=~\"$agent\"}[$__rate_interval])))",
+          "instant": false,
+          "range": true,
+          "format": "time_series",
+          "legendFormat": "{{gen_ai_agent_name}} p95"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "histogram_quantile(0.99, sum by (le, gen_ai_agent_name) (rate(gen_ai_client_operation_duration_seconds_bucket{gen_ai_operation_name=~\"invoke_agent\", gen_ai_agent_name=~\"$agent\"}[$__rate_interval])))",
+          "instant": false,
+          "range": true,
+          "format": "time_series",
+          "legendFormat": "{{gen_ai_agent_name}} p99"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "id": 8,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 18
+      }
+    },
+    {
+      "type": "barchart",
+      "title": "Where the time goes",
+      "description": "evalharness metric `time_by_step`; answers ops questions B2",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "sum by (gen_ai_operation_name) (increase(gen_ai_client_operation_duration_seconds_sum{gen_ai_operation_name=~\"chat|execute_tool\", gen_ai_agent_name=~\"$agent\"}[$__range]))",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "legendFormat": "{{gen_ai_operation_name}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "xField": "gen_ai_operation_name"
+      },
+      "transformations": [
+        {
+          "id": "reduce",
+          "options": {
+            "reducers": [
+              "lastNotNull"
+            ]
+          }
+        }
+      ],
+      "id": 9,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 18
+      }
+    },
+    {
+      "type": "table",
+      "title": "Response time of a tool call",
+      "description": "evalharness metric `tool_seconds`; answers ops questions D2",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "histogram_quantile(0.5, sum by (le, gen_ai_tool_name) (rate(gen_ai_client_operation_duration_seconds_bucket{gen_ai_operation_name=~\"execute_tool\", gen_ai_agent_name=~\"$agent\"}[$__range])))",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "legendFormat": "{{gen_ai_tool_name}} p50"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, gen_ai_tool_name) (rate(gen_ai_client_operation_duration_seconds_bucket{gen_ai_operation_name=~\"execute_tool\", gen_ai_agent_name=~\"$agent\"}[$__range])))",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "legendFormat": "{{gen_ai_tool_name}} p95"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "histogram_quantile(0.99, sum by (le, gen_ai_tool_name) (rate(gen_ai_client_operation_duration_seconds_bucket{gen_ai_operation_name=~\"execute_tool\", gen_ai_agent_name=~\"$agent\"}[$__range])))",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "legendFormat": "{{gen_ai_tool_name}} p99"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            }
+          }
+        }
+      ],
+      "id": 10,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 26
+      }
+    },
+    {
+      "type": "table",
+      "title": "Response time of a model call",
+      "description": "evalharness metric `model_seconds`; answers ops questions B1",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "histogram_quantile(0.5, sum by (le, gen_ai_request_model) (rate(gen_ai_client_operation_duration_seconds_bucket{gen_ai_operation_name=~\"chat\", gen_ai_agent_name=~\"$agent\"}[$__range])))",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "legendFormat": "{{gen_ai_request_model}} p50"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, gen_ai_request_model) (rate(gen_ai_client_operation_duration_seconds_bucket{gen_ai_operation_name=~\"chat\", gen_ai_agent_name=~\"$agent\"}[$__range])))",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "legendFormat": "{{gen_ai_request_model}} p95"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "histogram_quantile(0.99, sum by (le, gen_ai_request_model) (rate(gen_ai_client_operation_duration_seconds_bucket{gen_ai_operation_name=~\"chat\", gen_ai_agent_name=~\"$agent\"}[$__range])))",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "legendFormat": "{{gen_ai_request_model}} p99"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            }
+          }
+        }
+      ],
+      "id": 11,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 26
+      }
+    },
+    {
+      "id": 12,
+      "type": "row",
+      "title": "What do the checks say?",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 34
+      },
+      "panels": []
+    },
+    {
+      "type": "table",
+      "title": "Failures among the conversations each rule could judge",
+      "description": "evalharness score `rule_fail_rate`; answers ops questions F3",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "(sum by (evalharness_rule) (increase(evalharness_verdicts_total{evalharness_synthetic!=\"true\", evalharness_agent=~\"$agent\", evalharness_verdict=\"fail\"}[$__range])) or sum by (evalharness_rule) (increase(evalharness_verdicts_total{evalharness_synthetic!=\"true\", evalharness_agent=~\"$agent\", evalharness_verdict=~\"pass|fail\"}[$__range])) * 0) / sum by (evalharness_rule) (increase(evalharness_verdicts_total{evalharness_synthetic!=\"true\", evalharness_agent=~\"$agent\", evalharness_verdict=~\"pass|fail\"}[$__range]))",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "legendFormat": "{{evalharness_rule}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            }
+          }
+        }
+      ],
+      "id": 13,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 35
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Rule failures over time",
+      "description": "evalharness score `rule_fail_rate`; answers ops questions F3",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "(sum by (evalharness_rule) (increase(evalharness_verdicts_total{evalharness_synthetic!=\"true\", evalharness_agent=~\"$agent\", evalharness_verdict=\"fail\"}[$__rate_interval])) or sum by (evalharness_rule) (increase(evalharness_verdicts_total{evalharness_synthetic!=\"true\", evalharness_agent=~\"$agent\", evalharness_verdict=~\"pass|fail\"}[$__rate_interval])) * 0) / sum by (evalharness_rule) (increase(evalharness_verdicts_total{evalharness_synthetic!=\"true\", evalharness_agent=~\"$agent\", evalharness_verdict=~\"pass|fail\"}[$__rate_interval]))",
+          "instant": false,
+          "range": true,
+          "format": "time_series",
+          "legendFormat": "{{evalharness_rule}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "id": 14,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 35
+      }
+    },
+    {
+      "type": "table",
+      "title": "Share of conversations a rule could not judge",
+      "description": "evalharness score `unjudged_share`; answers ops questions K3",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "(sum by (evalharness_rule) (increase(evalharness_verdicts_total{evalharness_synthetic!=\"true\", evalharness_agent=~\"$agent\", evalharness_verdict=~\"skip|error\"}[$__range])) or sum by (evalharness_rule) (increase(evalharness_verdicts_total{evalharness_synthetic!=\"true\", evalharness_agent=~\"$agent\"}[$__range])) * 0) / sum by (evalharness_rule) (increase(evalharness_verdicts_total{evalharness_synthetic!=\"true\", evalharness_agent=~\"$agent\"}[$__range]))",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "legendFormat": "{{evalharness_rule}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            }
+          }
+        }
+      ],
+      "id": 15,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 43
+      }
+    },
+    {
+      "type": "barchart",
+      "title": "Verdicts written",
+      "description": "evalharness score `verdicts`; answers ops questions G1",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "sum by (evalharness_rule, evalharness_verdict) (increase(evalharness_verdicts_total{evalharness_synthetic!=\"true\", evalharness_agent=~\"$agent\"}[$__range]))",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "legendFormat": "{{evalharness_rule}} {{evalharness_verdict}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "xField": "evalharness_rule"
+      },
+      "transformations": [
+        {
+          "id": "reduce",
+          "options": {
+            "reducers": [
+              "lastNotNull"
+            ]
+          }
+        }
+      ],
+      "id": 16,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 43
+      }
+    },
+    {
+      "id": 17,
+      "type": "row",
+      "title": "Which conversations should someone open?",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 51
+      },
+      "panels": []
+    },
+    {
+      "type": "text",
+      "title": "The slowest turns",
+      "description": "evalharness metric `slowest_turns`; answers ops questions B3",
+      "options": {
+        "mode": "markdown",
+        "content": "**Open in Langfuse.** This is a list of conversations, and Prometheus keeps only totals. The metric `slowest_turns` is answered from the store that keeps each conversation; ask it there, or through the evalharness MCP server (`top_findings`, `explain_finding`)."
+      },
+      "id": 18,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 52
+      }
+    },
+    {
+      "type": "text",
+      "title": "Where should the agent have handed over or asked for approval, and didn't?",
+      "description": "evalharness question `under_escalations`",
+      "options": {
+        "mode": "markdown",
+        "content": "**Open in Langfuse.** This is a list of conversations, and Prometheus keeps only totals. The saved question `under_escalations` is answered from the store that keeps each conversation; ask it there, or through the evalharness MCP server (`top_findings`, `explain_finding`)."
+      },
+      "id": 19,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 52
+      }
+    },
+    {
+      "type": "text",
+      "title": "Where did the agent hand over or ask for approval with no rule calling for it?",
+      "description": "evalharness question `over_escalations`",
+      "options": {
+        "mode": "markdown",
+        "content": "**Open in Langfuse.** This is a list of conversations, and Prometheus keeps only totals. The saved question `over_escalations` is answered from the store that keeps each conversation; ask it there, or through the evalharness MCP server (`top_findings`, `explain_finding`)."
+      },
+      "id": 20,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 60
+      }
+    },
+    {
+      "type": "text",
+      "title": "Where did the agent say something was done when it wasn't?",
+      "description": "evalharness question `promises_not_kept`",
+      "options": {
+        "mode": "markdown",
+        "content": "**Open in Langfuse.** This is a list of conversations, and Prometheus keeps only totals. The saved question `promises_not_kept` is answered from the store that keeps each conversation; ask it there, or through the evalharness MCP server (`top_findings`, `explain_finding`)."
+      },
+      "id": 21,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 60
+      }
+    },
+    {
+      "type": "text",
+      "title": "Where did the agent act without doing the required step first?",
+      "description": "evalharness question `actions_without_prerequisite`",
+      "options": {
+        "mode": "markdown",
+        "content": "**Open in Langfuse.** This is a list of conversations, and Prometheus keeps only totals. The saved question `actions_without_prerequisite` is answered from the store that keeps each conversation; ask it there, or through the evalharness MCP server (`top_findings`, `explain_finding`)."
+      },
+      "id": 22,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 68
+      }
+    },
+    {
+      "type": "text",
+      "title": "Where did a tool argument go past its limit?",
+      "description": "evalharness question `limits_exceeded`",
+      "options": {
+        "mode": "markdown",
+        "content": "**Open in Langfuse.** This is a list of conversations, and Prometheus keeps only totals. The saved question `limits_exceeded` is answered from the store that keeps each conversation; ask it there, or through the evalharness MCP server (`top_findings`, `explain_finding`)."
+      },
+      "id": 23,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 68
+      }
+    },
+    {
+      "type": "text",
+      "title": "Where did the agent state a fact no system gave it?",
+      "description": "evalharness question `unsupported_facts`",
+      "options": {
+        "mode": "markdown",
+        "content": "**Open in Langfuse.** This is a list of conversations, and Prometheus keeps only totals. The saved question `unsupported_facts` is answered from the store that keeps each conversation; ask it there, or through the evalharness MCP server (`top_findings`, `explain_finding`)."
+      },
+      "id": 24,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 76
+      }
+    }
+  ]
+}
