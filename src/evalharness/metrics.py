@@ -277,18 +277,28 @@ def kql(
     by: Sequence[str] | None = None,
     *,
     minutes: int = 15,
+    when: str | None = None,
+    agent: str | None = None,
+    bin: str | None = None,
 ) -> str:
-    """The metric over App Insights' span tables, for the last `minutes`."""
+    """The metric over App Insights' span tables, for the last `minutes`.
+
+    A dashboard passes `when` (the filter after `TimeGenerated`, `{TimeRange}`
+    in an Azure Workbook) instead of `minutes`, `agent` to keep one agent
+    (`*` keeps all), and `bin` to split the answer by time for a chart."""
     dims = _dims(metric, by)
     kinds = {k: vocab.kinds[k] for k in metric.kinds}
     lines = [
         "union AppRequests, AppDependencies",
-        f"| where TimeGenerated > ago({minutes}m)",
+        f"| where TimeGenerated {when or f'> ago({minutes}m)'}",
         "| extend step = case("
         + ", ".join(f"{_kql_is(k)}, {_s(n)}" for n, k in kinds.items())
         + ', "")',
         '| where step != ""',
     ]
+    if agent is not None:
+        who, a = _kql_attr(vocab.agent), _s(agent)
+        lines.append(f"| where {who} == {a} or {a} == '*'")
     if metric.measure == TOP:
         return "\n".join(
             [
@@ -318,7 +328,8 @@ def kql(
             f"{name} = percentile(DurationMs, {q * 100:g}) / 1000.0" for name, q in QS
         ),
     }[metric.measure]
-    lines.append(f"| summarize {value}" + (f" by {columns}" if dims else ""))
+    keys = ([columns] if dims else []) + ([f"bin(TimeGenerated, {bin})"] if bin else [])
+    lines.append(f"| summarize {value}" + (f" by {', '.join(keys)}" if keys else ""))
     return "\n".join(lines)
 
 
@@ -380,14 +391,18 @@ def promql(
     *,
     window: str = "15m",
     series: Series = SERIES,
+    match: Mapping[str, str] | None = None,
 ) -> dict[str, str]:
-    """The metric over the counters: one expression per value it returns."""
+    """The metric over the counters: one expression per value it returns.
+    `match` adds label filters in PromQL's own form, for example
+    `{"gen_ai_agent_name": '=~"$agent"'}` from a Grafana variable."""
     if not metric.total:
         raise ValueError(f"{metric.id} lists conversations: counters can't, ask the detail store")
     dims = _dims(metric, by)
     labels = ", ".join(series.labels[d] for d in dims)
     ops = "|".join(OPERATIONS[k] for k in metric.kinds)
-    kind = f'{series.labels["kind"]}=~"{ops}"'
+    filters = [f"{k}{v}" for k, v in (match or {}).items()]
+    kind = ", ".join([f'{series.labels["kind"]}=~"{ops}"', *filters])
 
     def total(suffix: str, more: str = "") -> str:
         return f"sum by ({labels}) (increase({series.duration}_{suffix}{{{kind}{more}}}[{window}]))"

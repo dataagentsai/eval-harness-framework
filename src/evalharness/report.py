@@ -40,6 +40,8 @@ class Verdict:
     finding_kinds: tuple[str, ...] = ()
     agent: str = ""
     synthetic: bool = False
+    obligations: tuple[str, ...] = ()
+    """The AAC obligations the rule checks (`evalharness.obligations`)."""
 
     @classmethod
     def of(cls, at: float, attributes: Mapping[str, Any], trace: str = "") -> Verdict:
@@ -59,6 +61,7 @@ class Verdict:
             finding_kinds=listed("evalharness.finding_kinds"),
             agent=str(a.get("evalharness.agent", "")),
             synthetic=str(a.get("evalharness.synthetic", "")).lower() == "true",
+            obligations=listed("evalharness.obligations"),
         )
 
 

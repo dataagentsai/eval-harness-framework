@@ -74,7 +74,7 @@ def test_every_saved_question_reads_a_real_pattern() -> None:
 @pytest.mark.parametrize(
     ("name", "has", "synthetic"),
     [
-        ("under_escalations", ["== 'decision_vs_should'", "has 'under'", "!= 'True'"], False),
+        ("under_escalations", ["== 'decision_vs_should'", "has 'under'", "!~ 'true'"], False),
         ("over_escalations", ["has 'over'"], True),
         ("promises_not_kept", ["== 'claim_needs_action'", "has 'claim_not_backed'"], False),
     ],
