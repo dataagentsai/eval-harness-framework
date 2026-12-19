@@ -106,3 +106,23 @@ def test_status_names_what_already_answers_it(qid: str, status: str) -> None:
     x = BY_ID[qid]
     assert x.status == status
     assert bool(x.built_by) is (status != "not built")
+
+
+# --- Azure's native answers (Phase 0 of T-168) ---------------------------------
+
+from evalharness.ops_azure import ADOPT, AZURE, VERDICTS  # noqa: E402
+
+
+def test_azure_has_an_entry_for_every_open_question_and_none_for_a_built_one() -> None:
+    open_ids = {x.id for x in CATALOG if not x.built}
+    assert set(AZURE) == open_ids
+
+
+@pytest.mark.parametrize("id_", sorted(AZURE))
+def test_each_azure_entry_is_well_formed(id_: str) -> None:
+    native = AZURE[id_]
+    assert native.verdict in VERDICTS
+    assert native.screen
+    assert native.url.startswith("http")
+    # Anything not adopted whole says what is left for us.
+    assert native.missing or native.verdict == ADOPT
