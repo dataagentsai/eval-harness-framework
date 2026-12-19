@@ -1,3 +1,4 @@
+# ruff: noqa: E501, UP031  (a run script: long lines of exporter calls read best whole)
 """The insights, end to end through ingestion: send each test case through Azure's own
 OpenTelemetry exporter, wait for it to land in App Insights, run the insight's KQL on the
 stored data and compare with the reference.
@@ -25,7 +26,7 @@ import subprocess
 import sys
 import time
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -33,12 +34,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 import insights_end_to_end as e2e  # noqa: E402
-
 from opentelemetry.sdk.trace.id_generator import IdGenerator  # noqa: E402
 
 from evalharness import insights  # noqa: E402
 from evalharness.insights.base import Case, Insight  # noqa: E402
-from evalharness.metrics import GENAI, TURN  # noqa: E402
+from evalharness.metrics import GENAI  # noqa: E402
 from evalharness.report import Verdict  # noqa: E402
 from evalharness.traces import Span  # noqa: E402
 
