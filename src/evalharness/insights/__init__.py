@@ -13,46 +13,9 @@ from evalharness.insights.base import GENAI, Insight, Vocabulary
 GROUPS = ("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l")
 
 
-WAITING: tuple[str, ...] = (
-    "A4",
-    "B2",
-    "B4",
-    "B5",
-    "C1",
-    "C2",
-    "C3",
-    "C4",
-    "C7",
-    "D3",
-    "D4",
-    "D6",
-    "E1",
-    "E2",
-    "E3",
-    "E4",
-    "F1",
-    "F2",
-    "F6",
-    "F7",
-    "G2",
-    "G4",
-    "G5",
-    "G6",
-    "H1",
-    "I1",
-    "I3",
-    "J2",
-    "J3",
-    "J4",
-    "K1",
-    "K2",
-    "K4",
-    "L2",
-    "L3",
-)
-"""Open questions (Azure verdict thin or build) whose insight is not written yet; this
-list shrinks to nothing as the groups are built, and a question in it that an insight
-covers fails a test."""
+WAITING: tuple[str, ...] = ()
+"""Open questions whose insight is not written yet. Empty: every question Azure leaves open
+has one (T-168, 19 Dec 2026). A question added to the catalog without one goes here."""
 
 
 def all_insights(vocab: Vocabulary = GENAI) -> tuple[Insight, ...]:

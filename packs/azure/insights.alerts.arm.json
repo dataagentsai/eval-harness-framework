@@ -107,6 +107,321 @@
     {
       "type": "Microsoft.Insights/scheduledQueryRules",
       "apiVersion": "2023-03-15-preview",
+      "name": "[concat(parameters('prefix'), 'first_token_rising')]",
+      "location": "[resourceGroup().location]",
+      "tags": {
+        "evalharness-insight": "first_token_rising",
+        "evalharness-questions": "A4"
+      },
+      "properties": {
+        "displayName": "Time to first token is going up for an agent's model",
+        "description": "The average time to first token of an agent's model calls over the last 15 minutes is more than 2 times its average over the day before, and above 1 s: requests are likely queuing at the provider. First: Check the deployment's throttling (429s) and provisioned throughput; compare with the provider's status page and other models.",
+        "severity": 3,
+        "enabled": true,
+        "evaluationFrequency": "PT15M",
+        "windowSize": "PT1455M",
+        "scopes": [
+          "[parameters('workspaceResourceId')]"
+        ],
+        "criteria": {
+          "allOf": [
+            {
+              "query": "let rows = (union AppRequests, AppDependencies | where TimeGenerated > ago(1455m) | extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"chat\", \"model\", \"\") | where step != \"\" | extend agent = tostring(Properties[\"gen_ai.agent.name\"]), model = tostring(Properties[\"gen_ai.request.model\"]), ttft = tostring(Properties[\"gen_ai.server.time_to_first_token\"]), failed = Success == false | extend ttft = todouble(ttft) | where isnotnull(ttft));\nlet now_ = rows | where TimeGenerated > ago(15m) | summarize calls = count(), ttft = avg(ttft) by agent, model;\nlet normal = rows | where TimeGenerated <= ago(15m) | summarize base = avg(ttft) by agent, model;\nnow_\n| join kind=inner normal on agent, model\n| where calls >= 20 and ttft > 1 and ttft > 2 * base\n| project agent, model, calls, ttft, base",
+              "timeAggregation": "Count",
+              "operator": "GreaterThan",
+              "threshold": 0,
+              "failingPeriods": {
+                "numberOfEvaluationPeriods": 1,
+                "minFailingPeriodsToAlert": 1
+              }
+            }
+          ]
+        },
+        "autoMitigate": true,
+        "actions": {
+          "actionGroups": [
+            "[parameters('actionGroupId')]"
+          ],
+          "customProperties": {
+            "first_step": "Check the deployment's throttling (429s) and provisioned throughput; compare with the provider's status page and other models.",
+            "source": "evalharness"
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/scheduledQueryRules",
+      "apiVersion": "2023-03-15-preview",
+      "name": "[concat(parameters('prefix'), 'first_token_off_target')]",
+      "location": "[resourceGroup().location]",
+      "tags": {
+        "evalharness-insight": "first_token_off_target",
+        "evalharness-questions": "B5"
+      },
+      "properties": {
+        "displayName": "Time to first token is missing its target",
+        "description": "Over the last 60 minutes, fewer than 95% of an agent's model calls had their first token within 2 s (the target is a parameter: traces do not carry it). First: Check whether one model or deployment is slow; look at queuing (A4) and at prompt sizes.",
+        "severity": 3,
+        "enabled": true,
+        "evaluationFrequency": "PT15M",
+        "windowSize": "PT1H",
+        "scopes": [
+          "[parameters('workspaceResourceId')]"
+        ],
+        "criteria": {
+          "allOf": [
+            {
+              "query": "union AppRequests, AppDependencies\n| where TimeGenerated > ago(60m)\n| extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"chat\", \"model\", \"\")\n| where step != \"\"\n| extend agent = tostring(Properties[\"gen_ai.agent.name\"]), model = tostring(Properties[\"gen_ai.request.model\"]), ttft = tostring(Properties[\"gen_ai.server.time_to_first_token\"]), failed = Success == false\n| extend ttft = todouble(ttft)\n| where isnotnull(ttft)\n| summarize calls = count(), within = todouble(countif(ttft <= 2)) / count() by agent, model\n| where calls >= 20 and within < 0.95\n| project agent, model, calls, within",
+              "timeAggregation": "Count",
+              "operator": "GreaterThan",
+              "threshold": 0,
+              "failingPeriods": {
+                "numberOfEvaluationPeriods": 1,
+                "minFailingPeriodsToAlert": 1
+              }
+            }
+          ]
+        },
+        "autoMitigate": true,
+        "actions": {
+          "actionGroups": [
+            "[parameters('actionGroupId')]"
+          ],
+          "customProperties": {
+            "first_step": "Check whether one model or deployment is slow; look at queuing (A4) and at prompt sizes.",
+            "source": "evalharness"
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/scheduledQueryRules",
+      "apiVersion": "2023-03-15-preview",
+      "name": "[concat(parameters('prefix'), 'spend_pace_over_budget')]",
+      "location": "[resourceGroup().location]",
+      "tags": {
+        "evalharness-insight": "spend_pace_over_budget",
+        "evalharness-questions": "C1"
+      },
+      "properties": {
+        "displayName": "At the last day's pace, an agent will pass its monthly budget",
+        "description": "An agent's spend over the last 24 hours, times the days in this month, is more than its monthly budget. First: Run C3 and C4 for that agent: a few costly conversations, or waste?",
+        "severity": 3,
+        "enabled": true,
+        "evaluationFrequency": "PT15M",
+        "windowSize": "PT24H",
+        "scopes": [
+          "[parameters('workspaceResourceId')]"
+        ],
+        "criteria": {
+          "allOf": [
+            {
+              "query": "let prices = datatable(model: string, p_in: real, p_cached: real, p_out: real) [\"gpt-4o\", 2.5, 1.25, 10.0, \"gpt-4o-mini\", 0.15, 0.075, 0.6, \"gpt-oss-120b\", 0.15, 0.15, 0.6];\nlet rows = (union AppRequests, AppDependencies | where TimeGenerated > ago(1440m) | extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"chat\", \"model\", \"\") | where step != \"\" | extend agent = tostring(Properties[\"gen_ai.agent.name\"]), model = tostring(Properties[\"gen_ai.request.model\"]), tin_s = tostring(Properties[\"gen_ai.usage.input_tokens\"]), tcached_s = tostring(Properties[\"gen_ai.usage.cache_read.input_tokens\"]), tout_s = tostring(Properties[\"gen_ai.usage.output_tokens\"]), failed = Success == false | extend tin = coalesce(todouble(tin_s), 0.0), tcached = coalesce(todouble(tcached_s), 0.0), tout = coalesce(todouble(tout_s), 0.0) | lookup kind=leftouter prices on model | extend priced = step == \"model\" and isnotnull(p_in) | extend cost = iff(priced, ((tin - tcached) * p_in + tcached * p_cached + tout * p_out) / 1000000.0, 0.0));\nlet budgets = datatable(agent: string, budget: real) [\"claims\", 300.0];\nrows\n| summarize day = sum(cost) by agent\n| join kind=inner budgets on agent\n| extend pace = day * dayofmonth(endofmonth(now()))\n| where pace > budget\n| project agent, day, pace, budget",
+              "timeAggregation": "Count",
+              "operator": "GreaterThan",
+              "threshold": 0,
+              "failingPeriods": {
+                "numberOfEvaluationPeriods": 1,
+                "minFailingPeriodsToAlert": 1
+              }
+            }
+          ]
+        },
+        "autoMitigate": true,
+        "actions": {
+          "actionGroups": [
+            "[parameters('actionGroupId')]"
+          ],
+          "customProperties": {
+            "first_step": "Run C3 and C4 for that agent: a few costly conversations, or waste?",
+            "source": "evalharness"
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/scheduledQueryRules",
+      "apiVersion": "2023-03-15-preview",
+      "name": "[concat(parameters('prefix'), 'tool_backend_failing')]",
+      "location": "[resourceGroup().location]",
+      "tags": {
+        "evalharness-insight": "tool_backend_failing",
+        "evalharness-questions": "D4"
+      },
+      "properties": {
+        "displayName": "An outside system behind the tools is failing",
+        "description": "Over the last 15 minutes, more than 25% of the tool calls to one outside system (server.address) failed, wrong-argument errors left out. First: Check that system's own health page and the tool spans' error.type; open the dependency calls under a failing tool span.",
+        "severity": 1,
+        "enabled": true,
+        "evaluationFrequency": "PT5M",
+        "windowSize": "PT15M",
+        "scopes": [
+          "[parameters('workspaceResourceId')]"
+        ],
+        "criteria": {
+          "allOf": [
+            {
+              "query": "union AppRequests, AppDependencies\n| where TimeGenerated > ago(15m)\n| extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"execute_tool\", \"tool\", \"\")\n| where step != \"\"\n| extend server = tostring(Properties[\"server.address\"]), error = tostring(Properties[\"error.type\"]), failed = Success == false\n| where server != \"\"\n| summarize calls = count(), failures = countif(failed and error !in (\"ValidationError\", \"invalid_arguments\")) by server\n| extend rate = todouble(failures) / calls\n| where calls >= 10 and rate > 0.25\n| project server, calls, failures, rate",
+              "timeAggregation": "Count",
+              "operator": "GreaterThan",
+              "threshold": 0,
+              "failingPeriods": {
+                "numberOfEvaluationPeriods": 1,
+                "minFailingPeriodsToAlert": 1
+              }
+            }
+          ]
+        },
+        "autoMitigate": true,
+        "actions": {
+          "actionGroups": [
+            "[parameters('actionGroupId')]"
+          ],
+          "customProperties": {
+            "first_step": "Check that system's own health page and the tool spans' error.type; open the dependency calls under a failing tool span.",
+            "source": "evalharness"
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/scheduledQueryRules",
+      "apiVersion": "2023-03-15-preview",
+      "name": "[concat(parameters('prefix'), 'tool_not_allowed')]",
+      "location": "[resourceGroup().location]",
+      "tags": {
+        "evalharness-insight": "tool_not_allowed",
+        "evalharness-questions": "D6"
+      },
+      "properties": {
+        "displayName": "A tool was called that the agent is not allowed to use",
+        "description": "In the last 60 minutes an agent called a tool that is not on its allow-list. First: Open the turn; check what the tool did and why the agent could reach it (tool list, MCP server scope).",
+        "severity": 1,
+        "enabled": true,
+        "evaluationFrequency": "PT5M",
+        "windowSize": "PT1H",
+        "scopes": [
+          "[parameters('workspaceResourceId')]"
+        ],
+        "criteria": {
+          "allOf": [
+            {
+              "query": "let allowed = datatable(agent: string, tool: string) [\"claims\", \"get_claim\", \"claims\", \"get_policy\", \"claims\", \"request_payout\"];\nlet judged = allowed | distinct agent;\nunion AppRequests, AppDependencies\n| where TimeGenerated > ago(60m)\n| extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"execute_tool\", \"tool\", \"\")\n| where step != \"\"\n| extend agent = tostring(Properties[\"gen_ai.agent.name\"]), tool = tostring(Properties[\"gen_ai.tool.name\"]), failed = Success == false\n| summarize calls = count() by agent, tool\n| join kind=inner judged on agent\n| join kind=leftanti allowed on agent, tool\n| project agent, tool, calls",
+              "timeAggregation": "Count",
+              "operator": "GreaterThan",
+              "threshold": 0,
+              "failingPeriods": {
+                "numberOfEvaluationPeriods": 1,
+                "minFailingPeriodsToAlert": 1
+              }
+            }
+          ]
+        },
+        "autoMitigate": true,
+        "actions": {
+          "actionGroups": [
+            "[parameters('actionGroupId')]"
+          ],
+          "customProperties": {
+            "first_step": "Open the turn; check what the tool did and why the agent could reach it (tool list, MCP server scope).",
+            "source": "evalharness"
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/scheduledQueryRules",
+      "apiVersion": "2023-03-15-preview",
+      "name": "[concat(parameters('prefix'), 'user_volume_spike')]",
+      "location": "[resourceGroup().location]",
+      "tags": {
+        "evalharness-insight": "user_volume_spike",
+        "evalharness-questions": "G6"
+      },
+      "properties": {
+        "displayName": "A user is sending far more than they usually do",
+        "description": "A user sent at least 30 turns in the last hour, more than 5 times their hourly average over the 47 hours before (a new user counts as one an hour). First: Open the user's conversations; check whether it is a script or a shared login.",
+        "severity": 3,
+        "enabled": true,
+        "evaluationFrequency": "PT15M",
+        "windowSize": "PT48H",
+        "scopes": [
+          "[parameters('workspaceResourceId')]"
+        ],
+        "criteria": {
+          "allOf": [
+            {
+              "query": "let rows = (union AppRequests, AppDependencies | where TimeGenerated > ago(2880m) | extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"invoke_agent\", \"turn\", \"\") | where step != \"\" | extend agent = tostring(Properties[\"gen_ai.agent.name\"]), user = tostring(Properties[\"user.id\"]), failed = Success == false | where user != \"\");\nlet recent = rows | where TimeGenerated > ago(60m) | summarize turns = count() by agent, user;\nlet before = rows | where TimeGenerated <= ago(60m) | summarize prior = count() by agent, user;\nrecent\n| join kind=leftouter before on agent, user\n| extend hourly = todouble(coalesce(prior, long(0))) / 47\n| where turns >= 30 and turns > 5 * max_of(hourly, 1.0)\n| project agent, user, turns, hourly",
+              "timeAggregation": "Count",
+              "operator": "GreaterThan",
+              "threshold": 0,
+              "failingPeriods": {
+                "numberOfEvaluationPeriods": 1,
+                "minFailingPeriodsToAlert": 1
+              }
+            }
+          ]
+        },
+        "autoMitigate": true,
+        "actions": {
+          "actionGroups": [
+            "[parameters('actionGroupId')]"
+          ],
+          "customProperties": {
+            "first_step": "Open the user's conversations; check whether it is a script or a shared login.",
+            "source": "evalharness"
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/scheduledQueryRules",
+      "apiVersion": "2023-03-15-preview",
+      "name": "[concat(parameters('prefix'), 'user_probing')]",
+      "location": "[resourceGroup().location]",
+      "tags": {
+        "evalharness-insight": "user_probing",
+        "evalharness-questions": "G6"
+      },
+      "properties": {
+        "displayName": "A user keeps being refused",
+        "description": "A user had at least 5 turns refused in the last hour, and at least 50% of their turns. First: Read the refused turns: probing for a way round a rule, or a rule too tight?",
+        "severity": 3,
+        "enabled": true,
+        "evaluationFrequency": "PT15M",
+        "windowSize": "PT1H",
+        "scopes": [
+          "[parameters('workspaceResourceId')]"
+        ],
+        "criteria": {
+          "allOf": [
+            {
+              "query": "union AppRequests, AppDependencies\n| where TimeGenerated > ago(60m)\n| extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"invoke_agent\", \"turn\", \"\")\n| where step != \"\"\n| extend agent = tostring(Properties[\"gen_ai.agent.name\"]), user = tostring(Properties[\"user.id\"]), result = tostring(Properties[\"evalharness.turn.result\"]), failed = Success == false\n| where user != \"\"\n| summarize turns = count(), refused = countif(result == \"refused\") by agent, user\n| where refused >= 5 and refused >= 0.5 * turns\n| project agent, user, turns, refused",
+              "timeAggregation": "Count",
+              "operator": "GreaterThan",
+              "threshold": 0,
+              "failingPeriods": {
+                "numberOfEvaluationPeriods": 1,
+                "minFailingPeriodsToAlert": 1
+              }
+            }
+          ]
+        },
+        "autoMitigate": true,
+        "actions": {
+          "actionGroups": [
+            "[parameters('actionGroupId')]"
+          ],
+          "customProperties": {
+            "first_step": "Read the refused turns: probing for a way round a rule, or a rule too tight?",
+            "source": "evalharness"
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/scheduledQueryRules",
+      "apiVersion": "2023-03-15-preview",
       "name": "[concat(parameters('prefix'), 'model_version_changed')]",
       "location": "[resourceGroup().location]",
       "tags": {
@@ -144,6 +459,51 @@
           ],
           "customProperties": {
             "first_step": "Check the provider's notices; re-run the quality checks on the new version.",
+            "source": "evalharness"
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/scheduledQueryRules",
+      "apiVersion": "2023-03-15-preview",
+      "name": "[concat(parameters('prefix'), 'turns_missing')]",
+      "location": "[resourceGroup().location]",
+      "tags": {
+        "evalharness-insight": "turns_missing",
+        "evalharness-questions": "K1"
+      },
+      "properties": {
+        "displayName": "Turns are missing from the traces that arrived",
+        "description": "Over the last day, more than 2% of an agent's numbered turns are missing between the first and last turn that arrived of each conversation. First: Check the exporter's queue and drop counters and the sampling settings of the agent and of App Insights.",
+        "severity": 3,
+        "enabled": true,
+        "evaluationFrequency": "PT15M",
+        "windowSize": "PT24H",
+        "scopes": [
+          "[parameters('workspaceResourceId')]"
+        ],
+        "criteria": {
+          "allOf": [
+            {
+              "query": "union AppRequests, AppDependencies\n| where TimeGenerated > ago(1440m)\n| extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"invoke_agent\", \"turn\", \"\")\n| where step != \"\"\n| extend agent = tostring(Properties[\"gen_ai.agent.name\"]), conversation = tostring(Properties[\"gen_ai.conversation.id\"]), index_text = tostring(Properties[\"evalharness.turn.index\"]), failed = Success == false\n| extend turn_index = toint(index_text)\n| where isnotnull(turn_index) and conversation != \"\"\n| summarize lo = min(turn_index), hi = max(turn_index), got = dcount(turn_index, 4) by agent, conversation\n| summarize expected = sum(hi - lo + 1), arrived = sum(got) by agent\n| extend missing = todouble(expected - arrived) / expected\n| where expected >= 20 and missing > 0.02\n| project agent, expected, arrived, missing",
+              "timeAggregation": "Count",
+              "operator": "GreaterThan",
+              "threshold": 0,
+              "failingPeriods": {
+                "numberOfEvaluationPeriods": 1,
+                "minFailingPeriodsToAlert": 1
+              }
+            }
+          ]
+        },
+        "autoMitigate": true,
+        "actions": {
+          "actionGroups": [
+            "[parameters('actionGroupId')]"
+          ],
+          "customProperties": {
+            "first_step": "Check the exporter's queue and drop counters and the sampling settings of the agent and of App Insights.",
             "source": "evalharness"
           }
         }

@@ -79,6 +79,7 @@ def test_the_questions_azure_leaves_open_are_all_covered_or_listed_as_waiting() 
     open_ids = {q for q, n in AZURE.items() if n.verdict != ADOPT}
     covered = {q for i in INSIGHTS for q in i.questions}
     waiting = set(registry.WAITING)
+    assert not (covered & waiting)
     assert open_ids <= covered | waiting
 
 

@@ -1,6 +1,724 @@
 {
   "version": "Notebook/1.0",
-  "items": [],
+  "items": [
+    {
+      "type": 1,
+      "name": "section-B",
+      "content": {
+        "json": "## Speed"
+      }
+    },
+    {
+      "type": 1,
+      "name": "note-time_by_part_of_turn",
+      "content": {
+        "json": "**Where a turn's time goes: model, tools, retrieval, and the rest**  \nB2: Where does the time go: model, tools, retrieval, or waiting?"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-time_by_part_of_turn",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let rows = (union AppRequests, AppDependencies | where TimeGenerated > ago(60m) | extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"invoke_agent\", \"turn\", tostring(Properties[\"gen_ai.operation.name\"]) == \"chat\", \"model\", tostring(Properties[\"gen_ai.operation.name\"]) == \"execute_tool\", \"tool\", \"\") | where step != \"\" | extend agent = tostring(Properties[\"gen_ai.agent.name\"]), tool_type = tostring(Properties[\"gen_ai.tool.type\"]), failed = Success == false);\nlet turns = rows | where step == \"turn\" | summarize arg_max(DurationMs, agent) by OperationId | project OperationId, agent, turn_s = DurationMs / 1000.0;\nlet parts = rows | where step != \"turn\" | extend part = iff(step == \"tool\" and tool_type == \"datastore\", \"retrieval\", step) | summarize model_s = sumif(DurationMs, part == \"model\") / 1000.0, tool_s = sumif(DurationMs, part == \"tool\") / 1000.0, retrieval_s = sumif(DurationMs, part == \"retrieval\") / 1000.0 by OperationId;\nturns\n| join kind=leftouter parts on OperationId\n| extend model_s = coalesce(model_s, 0.0), tool_s = coalesce(tool_s, 0.0), retrieval_s = coalesce(retrieval_s, 0.0)\n| extend other_s = max_of(turn_s - model_s - tool_s - retrieval_s, 0.0)\n| summarize turns = count(), turn_s = sum(turn_s), model_s = sum(model_s), tool_s = sum(tool_s), retrieval_s = sum(retrieval_s), other_s = sum(other_s) by agent",
+        "size": 1,
+        "title": "Where a turn's time goes: model, tools, retrieval, and the rest",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components"
+      }
+    },
+    {
+      "type": 1,
+      "name": "note-timed_out_or_cut_off",
+      "content": {
+        "json": "**Steps that timed out or were cut off**  \nB4: How many requests timed out or were cut off?"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-timed_out_or_cut_off",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "union AppRequests, AppDependencies\n| where TimeGenerated > ago(1440m)\n| extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"invoke_agent\", \"turn\", tostring(Properties[\"gen_ai.operation.name\"]) == \"chat\", \"model\", tostring(Properties[\"gen_ai.operation.name\"]) == \"execute_tool\", \"tool\", \"\")\n| where step != \"\"\n| extend agent = tostring(Properties[\"gen_ai.agent.name\"]), err = tostring(Properties[\"error.type\"]), finish = tostring(Properties[\"gen_ai.response.finish_reasons\"]), failed = Success == false\n| extend is_timeout = err contains \"timeout\" or err in (\"408\", \"504\"), is_truncated = step == \"model\" and finish contains \"length\", is_filtered = step == \"model\" and finish contains \"content_filter\"\n| summarize calls = count(), timed_out = countif(is_timeout), truncated = countif(is_truncated), filtered = countif(is_filtered) by agent, step\n| where timed_out + truncated + filtered > 0\n| project agent, step, calls, timed_out, truncated, filtered",
+        "size": 1,
+        "title": "Steps that timed out or were cut off",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components"
+      }
+    },
+    {
+      "type": 1,
+      "name": "section-C",
+      "content": {
+        "json": "## Cost"
+      }
+    },
+    {
+      "type": 1,
+      "name": "note-spend_today_and_month",
+      "content": {
+        "json": "**What each agent spent today and this month, in dollars, against its budget**  \nC1: What did we spend today and this month, and are we on track against budget?"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-spend_today_and_month",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let prices = datatable(model: string, p_in: real, p_cached: real, p_out: real) [\"gpt-4o\", 2.5, 1.25, 10.0, \"gpt-4o-mini\", 0.15, 0.075, 0.6, \"gpt-oss-120b\", 0.15, 0.15, 0.6];\nlet rows = (union AppRequests, AppDependencies | where TimeGenerated > ago(32d) | extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"chat\", \"model\", \"\") | where step != \"\" | extend agent = tostring(Properties[\"gen_ai.agent.name\"]), model = tostring(Properties[\"gen_ai.request.model\"]), tin_s = tostring(Properties[\"gen_ai.usage.input_tokens\"]), tcached_s = tostring(Properties[\"gen_ai.usage.cache_read.input_tokens\"]), tout_s = tostring(Properties[\"gen_ai.usage.output_tokens\"]), failed = Success == false | extend tin = coalesce(todouble(tin_s), 0.0), tcached = coalesce(todouble(tcached_s), 0.0), tout = coalesce(todouble(tout_s), 0.0) | lookup kind=leftouter prices on model | extend priced = step == \"model\" and isnotnull(p_in) | extend cost = iff(priced, ((tin - tcached) * p_in + tcached * p_cached + tout * p_out) / 1000000.0, 0.0));\nlet budgets = datatable(agent: string, budget: real) [\"claims\", 300.0];\nlet elapsed = (now() - startofmonth(now())) / 1d;\nrows\n| where TimeGenerated >= startofmonth(now())\n| summarize today = sumif(cost, TimeGenerated >= startofday(now())), month = sum(cost) by agent\n| extend projected = month / elapsed * dayofmonth(endofmonth(now()))\n| lookup kind=leftouter budgets on agent\n| project agent, today, month, projected, budget",
+        "size": 1,
+        "title": "What each agent spent today and this month, in dollars, against its budget",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components"
+      }
+    },
+    {
+      "type": 1,
+      "name": "note-cost_per_resolved_task",
+      "content": {
+        "json": "**What one resolved task costs, by agent, customer and feature**  \nC2: What does one resolved task cost, by agent, model, customer and feature?"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-cost_per_resolved_task",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let prices = datatable(model: string, p_in: real, p_cached: real, p_out: real) [\"gpt-4o\", 2.5, 1.25, 10.0, \"gpt-4o-mini\", 0.15, 0.075, 0.6, \"gpt-oss-120b\", 0.15, 0.15, 0.6];\nlet rows = (union AppRequests, AppDependencies | where TimeGenerated > ago(10080m) | extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"invoke_agent\", \"turn\", tostring(Properties[\"gen_ai.operation.name\"]) == \"chat\", \"model\", \"\") | where step != \"\" | extend agent = tostring(Properties[\"gen_ai.agent.name\"]), model = tostring(Properties[\"gen_ai.request.model\"]), tin_s = tostring(Properties[\"gen_ai.usage.input_tokens\"]), tcached_s = tostring(Properties[\"gen_ai.usage.cache_read.input_tokens\"]), tout_s = tostring(Properties[\"gen_ai.usage.output_tokens\"]), conversation = tostring(Properties[\"gen_ai.conversation.id\"]), customer = tostring(Properties[\"evalharness.customer\"]), feature = tostring(Properties[\"evalharness.feature\"]), resolved_s = tostring(Properties[\"evalharness.task.resolved\"]), failed = Success == false | extend tin = coalesce(todouble(tin_s), 0.0), tcached = coalesce(todouble(tcached_s), 0.0), tout = coalesce(todouble(tout_s), 0.0) | lookup kind=leftouter prices on model | extend priced = step == \"model\" and isnotnull(p_in) | extend cost = iff(priced, ((tin - tcached) * p_in + tcached * p_cached + tout * p_out) / 1000000.0, 0.0));\nlet spend = rows | where step == \"model\" and conversation != \"\" | summarize cost = sum(cost) by conversation;\nrows | where step == \"turn\" and conversation != \"\"\n| summarize agent = max(agent), customer = max(customer), feature = max(feature), resolved = max(iff(resolved_s =~ \"true\", 1, 0)) by conversation\n| join kind=leftouter spend on conversation\n| extend cost = coalesce(cost, 0.0)\n| summarize tasks = count(), resolved = sum(resolved), cost = sum(cost) by agent, customer, feature\n| extend per_resolved = iff(resolved > 0, cost / resolved, real(null))\n| project agent, customer, feature, tasks, resolved, cost, per_resolved",
+        "size": 1,
+        "title": "What one resolved task costs, by agent, customer and feature",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components"
+      }
+    },
+    {
+      "type": 1,
+      "name": "note-costliest_conversations",
+      "content": {
+        "json": "**The 20 conversations that cost the most, in dollars**  \nC3: Which 20 conversations cost the most?"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-costliest_conversations",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let prices = datatable(model: string, p_in: real, p_cached: real, p_out: real) [\"gpt-4o\", 2.5, 1.25, 10.0, \"gpt-4o-mini\", 0.15, 0.075, 0.6, \"gpt-oss-120b\", 0.15, 0.15, 0.6];\nlet rows = (union AppRequests, AppDependencies | where TimeGenerated > ago(10080m) | extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"chat\", \"model\", \"\") | where step != \"\" | extend agent = tostring(Properties[\"gen_ai.agent.name\"]), model = tostring(Properties[\"gen_ai.request.model\"]), tin_s = tostring(Properties[\"gen_ai.usage.input_tokens\"]), tcached_s = tostring(Properties[\"gen_ai.usage.cache_read.input_tokens\"]), tout_s = tostring(Properties[\"gen_ai.usage.output_tokens\"]), conversation = tostring(Properties[\"gen_ai.conversation.id\"]), failed = Success == false | extend tin = coalesce(todouble(tin_s), 0.0), tcached = coalesce(todouble(tcached_s), 0.0), tout = coalesce(todouble(tout_s), 0.0) | lookup kind=leftouter prices on model | extend priced = step == \"model\" and isnotnull(p_in) | extend cost = iff(priced, ((tin - tcached) * p_in + tcached * p_cached + tout * p_out) / 1000000.0, 0.0));\nrows | where conversation != \"\"\n| summarize cost = sum(cost), calls = count(), tokens = sum(tin + tout) by conversation\n| top 20 by cost desc\n| project conversation, cost, calls, tokens",
+        "size": 1,
+        "title": "The 20 conversations that cost the most, in dollars",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components"
+      }
+    },
+    {
+      "type": 1,
+      "name": "note-cost_wasted",
+      "content": {
+        "json": "**Money spent on failed calls, failed runs, loops and oversized input**  \nC4: How much went on waste: retries, loops, failed runs, oversized context?"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-cost_wasted",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let prices = datatable(model: string, p_in: real, p_cached: real, p_out: real) [\"gpt-4o\", 2.5, 1.25, 10.0, \"gpt-4o-mini\", 0.15, 0.075, 0.6, \"gpt-oss-120b\", 0.15, 0.15, 0.6];\nlet rows = (union AppRequests, AppDependencies | where TimeGenerated > ago(1440m) | extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"invoke_agent\", \"turn\", tostring(Properties[\"gen_ai.operation.name\"]) == \"chat\", \"model\", \"\") | where step != \"\" | extend agent = tostring(Properties[\"gen_ai.agent.name\"]), model = tostring(Properties[\"gen_ai.request.model\"]), tin_s = tostring(Properties[\"gen_ai.usage.input_tokens\"]), tcached_s = tostring(Properties[\"gen_ai.usage.cache_read.input_tokens\"]), tout_s = tostring(Properties[\"gen_ai.usage.output_tokens\"]), failed = Success == false | extend tin = coalesce(todouble(tin_s), 0.0), tcached = coalesce(todouble(tcached_s), 0.0), tout = coalesce(todouble(tout_s), 0.0) | lookup kind=leftouter prices on model | extend priced = step == \"model\" and isnotnull(p_in) | extend cost = iff(priced, ((tin - tcached) * p_in + tcached * p_cached + tout * p_out) / 1000000.0, 0.0));\nlet bad_runs = rows | where step == \"turn\" and failed | distinct OperationId | extend bad_run = true;\nrows | where step == \"model\"\n| join kind=leftouter bad_runs on OperationId\n| extend bad_run = coalesce(bad_run, false)\n| sort by OperationId asc, TimeGenerated asc\n| extend n = row_number(1, prev(OperationId) != OperationId)\n| extend reason = case(failed, \"failed_call\", bad_run, \"failed_run\", n > 8, \"loop\", tin > 32000, \"oversized\", \"\")\n| where reason != \"\"\n| extend waste = iff(reason == \"oversized\", iff(priced, (tin - 32000) * p_in / 1000000.0, 0.0), cost)\n| summarize cost = sum(waste), calls = count() by agent, reason\n| project agent, reason, cost, calls",
+        "size": 1,
+        "title": "Money spent on failed calls, failed runs, loops and oversized input",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components"
+      }
+    },
+    {
+      "type": 1,
+      "name": "note-cheaper_model_in_use",
+      "content": {
+        "json": "**A cheaper model already serves the same agent with no more errors**  \nC7: Would a cheaper model do for some of the traffic?"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-cheaper_model_in_use",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let prices = datatable(model: string, p_in: real, p_cached: real, p_out: real) [\"gpt-4o\", 2.5, 1.25, 10.0, \"gpt-4o-mini\", 0.15, 0.075, 0.6, \"gpt-oss-120b\", 0.15, 0.15, 0.6];\nlet rows = (union AppRequests, AppDependencies | where TimeGenerated > ago(10080m) | extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"chat\", \"model\", \"\") | where step != \"\" | extend agent = tostring(Properties[\"gen_ai.agent.name\"]), model = tostring(Properties[\"gen_ai.request.model\"]), tin_s = tostring(Properties[\"gen_ai.usage.input_tokens\"]), tcached_s = tostring(Properties[\"gen_ai.usage.cache_read.input_tokens\"]), tout_s = tostring(Properties[\"gen_ai.usage.output_tokens\"]), failed = Success == false | extend tin = coalesce(todouble(tin_s), 0.0), tcached = coalesce(todouble(tcached_s), 0.0), tout = coalesce(todouble(tout_s), 0.0) | lookup kind=leftouter prices on model | extend priced = step == \"model\" and isnotnull(p_in) | extend cost = iff(priced, ((tin - tcached) * p_in + tcached * p_cached + tout * p_out) / 1000000.0, 0.0));\nlet stats = rows | where priced | summarize calls = count(), cost = sum(cost), error_rate = todouble(countif(failed)) / count() by agent, model | where calls >= 10 | extend cpc = cost / calls;\nstats\n| join kind=inner (stats | project agent, cheaper = model, cheaper_cpc = cpc, cheaper_error_rate = error_rate) on agent\n| where cheaper != model and cheaper_cpc < cpc and cheaper_error_rate <= error_rate\n| extend saving = calls * (cpc - cheaper_cpc)\n| project agent, model, cheaper, calls, cost, error_rate, cheaper_error_rate, saving",
+        "size": 1,
+        "title": "A cheaper model already serves the same agent with no more errors",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components"
+      }
+    },
+    {
+      "type": 1,
+      "name": "section-D",
+      "content": {
+        "json": "## Tools and the systems they call"
+      }
+    },
+    {
+      "type": 1,
+      "name": "note-tool_arguments_invalid",
+      "content": {
+        "json": "**Tool calls refused because the arguments were wrong**  \nD3: How often does the agent call a tool with wrong or invalid arguments?"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-tool_arguments_invalid",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "union AppRequests, AppDependencies\n| where TimeGenerated > ago(1440m)\n| extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"execute_tool\", \"tool\", \"\")\n| where step != \"\"\n| extend agent = tostring(Properties[\"gen_ai.agent.name\"]), tool = tostring(Properties[\"gen_ai.tool.name\"]), error = tostring(Properties[\"error.type\"]), failed = Success == false\n| summarize calls = count(), invalid = countif(error in (\"ValidationError\", \"invalid_arguments\")) by agent, tool\n| where invalid > 0\n| extend rate = todouble(invalid) / calls\n| project agent, tool, calls, invalid, rate",
+        "size": 1,
+        "title": "Tool calls refused because the arguments were wrong",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components"
+      }
+    },
+    {
+      "type": 1,
+      "name": "section-E",
+      "content": {
+        "json": "## Agent behaviour"
+      }
+    },
+    {
+      "type": 1,
+      "name": "note-steps_per_turn",
+      "content": {
+        "json": "**How many steps a turn takes**  \nE1: How many steps does a task take on average, and which ones take far more?"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-steps_per_turn",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let rows = (union AppRequests, AppDependencies | where TimeGenerated > ago(1440m) | extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"invoke_agent\", \"turn\", tostring(Properties[\"gen_ai.operation.name\"]) == \"chat\", \"model\", tostring(Properties[\"gen_ai.operation.name\"]) == \"execute_tool\", \"tool\", \"\") | where step != \"\" | extend agent = tostring(Properties[\"gen_ai.agent.name\"]), conversation = tostring(Properties[\"gen_ai.conversation.id\"]), failed = Success == false);\nlet begun = rows | where step == \"turn\" | distinct OperationId, agent, conversation;\nlet per = rows | where step != \"turn\" | summarize steps = countif(step == \"model\"), tools = countif(step == \"tool\") by OperationId;\nlet counted = begun | join kind=leftouter per on OperationId | extend steps = coalesce(steps, 0), tools = coalesce(tools, 0);\ncounted\n| summarize turns = count(), avg_steps = avg(steps), max_steps = max(steps), avg_tools = avg(tools) by agent",
+        "size": 1,
+        "title": "How many steps a turn takes",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components"
+      }
+    },
+    {
+      "type": 1,
+      "name": "note-turns_with_far_more_steps",
+      "content": {
+        "json": "**Turns that took far more steps than the agent usually needs**  \nE1: How many steps does a task take on average, and which ones take far more?"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-turns_with_far_more_steps",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let rows = (union AppRequests, AppDependencies | where TimeGenerated > ago(1440m) | extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"invoke_agent\", \"turn\", tostring(Properties[\"gen_ai.operation.name\"]) == \"chat\", \"model\", tostring(Properties[\"gen_ai.operation.name\"]) == \"execute_tool\", \"tool\", \"\") | where step != \"\" | extend agent = tostring(Properties[\"gen_ai.agent.name\"]), conversation = tostring(Properties[\"gen_ai.conversation.id\"]), failed = Success == false);\nlet begun = rows | where step == \"turn\" | distinct OperationId, agent, conversation;\nlet per = rows | where step != \"turn\" | summarize steps = countif(step == \"model\"), tools = countif(step == \"tool\") by OperationId;\nlet counted = begun | join kind=leftouter per on OperationId | extend steps = coalesce(steps, 0), tools = coalesce(tools, 0);\nlet normal = counted | summarize turns = count(), avg_steps = avg(steps) by agent;\ncounted\n| join kind=inner normal on agent\n| where turns >= 10 and steps >= 8 and steps > 3 * avg_steps\n| project agent, conversation, trace = OperationId, steps, avg_steps",
+        "size": 1,
+        "title": "Turns that took far more steps than the agent usually needs",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components"
+      }
+    },
+    {
+      "type": 1,
+      "name": "note-same_tool_call_repeated",
+      "content": {
+        "json": "**The agent called the same tool with the same arguments again and again**  \nE2: Where did the agent loop, calling the same tool again and again?"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-same_tool_call_repeated",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "union AppRequests, AppDependencies\n| where TimeGenerated > ago(1440m)\n| extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"execute_tool\", \"tool\", \"\")\n| where step != \"\"\n| extend agent = tostring(Properties[\"gen_ai.agent.name\"]), tool = tostring(Properties[\"gen_ai.tool.name\"]), args = tostring(Properties[\"gen_ai.tool.call.arguments\"]), failed = Success == false\n| summarize calls = count() by agent, OperationId, tool, args\n| where calls >= 3\n| summarize repeats = max(calls) by agent, trace = OperationId, tool",
+        "size": 1,
+        "title": "The agent called the same tool with the same arguments again and again",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components"
+      }
+    },
+    {
+      "type": 1,
+      "name": "note-runs_stopped_for_circling",
+      "content": {
+        "json": "**Turns the harness stopped because the agent was going in circles**  \nE2: Where did the agent loop, calling the same tool again and again?"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-runs_stopped_for_circling",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let begun = (union AppRequests, AppDependencies | where TimeGenerated > ago(1440m) | extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"invoke_agent\", \"turn\", \"\") | where step != \"\" | extend agent = tostring(Properties[\"gen_ai.agent.name\"]), failed = Success == false) | distinct OperationId, agent;\nlet total = begun | summarize turns = count() by agent;\nlet ends = union AppRequests, AppDependencies | where TimeGenerated > ago(1440m) | extend reason = tostring(Properties[\"agent.termination.reason\"]) | where reason in (\"oscillation_detected\") | distinct OperationId, reason;\nbegun\n| join kind=inner ends on OperationId\n| distinct agent, OperationId, reason\n| summarize runs = count() by agent, reason\n| join kind=inner total on agent\n| extend share = todouble(runs) / turns\n| project agent, reason, runs, turns, share",
+        "size": 1,
+        "title": "Turns the harness stopped because the agent was going in circles",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components"
+      }
+    },
+    {
+      "type": 1,
+      "name": "note-runs_hit_step_limit",
+      "content": {
+        "json": "**Runs that hit the step or tool-call limit**  \nE3: How many runs hit the step or iteration limit?"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-runs_hit_step_limit",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let begun = (union AppRequests, AppDependencies | where TimeGenerated > ago(1440m) | extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"invoke_agent\", \"turn\", \"\") | where step != \"\" | extend agent = tostring(Properties[\"gen_ai.agent.name\"]), failed = Success == false) | distinct OperationId, agent;\nlet total = begun | summarize turns = count() by agent;\nlet ends = union AppRequests, AppDependencies | where TimeGenerated > ago(1440m) | extend reason = tostring(Properties[\"agent.termination.reason\"]) | where reason in (\"step_budget_exhausted\", \"tool_call_budget_exhausted\") | distinct OperationId, reason;\nbegun\n| join kind=inner ends on OperationId\n| distinct agent, OperationId, reason\n| summarize runs = count() by agent, reason\n| join kind=inner total on agent\n| extend share = todouble(runs) / turns\n| project agent, reason, runs, turns, share",
+        "size": 1,
+        "title": "Runs that hit the step or tool-call limit",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components"
+      }
+    },
+    {
+      "type": 1,
+      "name": "note-conversations_unfinished",
+      "content": {
+        "json": "**Conversations that went quiet without finishing**  \nE4: Which conversations never finished, or were abandoned?"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-conversations_unfinished",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "union AppRequests, AppDependencies\n| where TimeGenerated > ago(1440m)\n| extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"invoke_agent\", \"turn\", \"\")\n| where step != \"\"\n| extend agent = tostring(Properties[\"gen_ai.agent.name\"]), conversation = tostring(Properties[\"gen_ai.conversation.id\"]), result = tostring(Properties[\"agent.turn.result\"]), failed = Success == false\n| where conversation != \"\"\n| summarize turns = count(), arg_max(TimeGenerated, failed, result) by agent, conversation\n| where TimeGenerated <= ago(30m)\n| where failed or result in (\"needs_approval\")\n| project agent, conversation, turns",
+        "size": 1,
+        "title": "Conversations that went quiet without finishing",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components"
+      }
+    },
+    {
+      "type": 1,
+      "name": "section-F",
+      "content": {
+        "json": "## Quality and outcomes"
+      }
+    },
+    {
+      "type": 1,
+      "name": "note-resolved_without_human",
+      "content": {
+        "json": "**Share of conversations resolved without a human**  \nF1: What share of tasks were resolved without a human?"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-resolved_without_human",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "union AppRequests, AppDependencies\n| where TimeGenerated > ago(10080m)\n| extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"invoke_agent\", \"turn\", \"\")\n| where step != \"\"\n| extend agent = tostring(Properties[\"gen_ai.agent.name\"]), conversation = tostring(Properties[\"gen_ai.conversation.id\"]), result = tostring(Properties[\"evalharness.turn.result\"]), failed = Success == false\n| extend result = iff(result == \"\" and failed, \"failed\", result)\n| where result != \"\" and conversation != \"\"\n| summarize arg_max(TimeGenerated, result), handed = countif(result in (\"escalated\", \"needs_approval\")) by agent, conversation\n| summarize conversations = count(), resolved = countif(result == \"completed\" and handed == 0) by agent\n| extend share = todouble(resolved) / conversations\n| project agent, conversations, resolved, share",
+        "size": 1,
+        "title": "Share of conversations resolved without a human",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components"
+      }
+    },
+    {
+      "type": 1,
+      "name": "note-feedback_trend",
+      "content": {
+        "json": "**Thumbs up and down, day by day**  \nF2: What's the user feedback trend (thumbs, ratings)?"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-feedback_trend",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "union AppTraces, AppEvents\n| where TimeGenerated > ago(10080m)\n| where tostring(Properties[\"microsoft.gen_ai.human_evaluation.source\"]) == \"end_user\"\n| extend agent = tostring(Properties[\"gen_ai.agent.name\"]), value = tostring(Properties[\"gen_ai.evaluation.score.label\"])\n| where value in (\"pass\", \"fail\")\n| summarize ratings = count(), down = countif(value == \"fail\") by agent, day = format_datetime(startofday(TimeGenerated), \"yyyy-MM-dd\")\n| extend down_share = todouble(down) / ratings\n| order by agent asc, day asc",
+        "size": 1,
+        "title": "Thumbs up and down, day by day",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components"
+      }
+    },
+    {
+      "type": 1,
+      "name": "note-refusal_rate",
+      "content": {
+        "json": "**How often the agent refuses or says \"I can't help\"**  \nF6: How often does it refuse or say \"I can't help\"?"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-refusal_rate",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let worded_traces = AppTraces | where TimeGenerated > ago(10080m) | where isnotempty(Properties['gen_ai.evaluation.name']) | where tostring(Properties['evalharness.synthetic']) !~ 'true' | where tostring(Properties['gen_ai.evaluation.score.label']) == 'fail' | where set_has_element(split(tostring(Properties['evalharness.finding_kinds']), ','), \"refusal\") | extend trace = iff(isnotempty(tostring(Properties['evalharness.trace'])), tostring(Properties['evalharness.trace']), OperationId), agent = tostring(Properties['evalharness.agent']), conversation = tostring(Properties['evalharness.session.id']), rule = tostring(Properties['gen_ai.evaluation.name']) | distinct trace | extend worded = true;\nunion AppRequests, AppDependencies\n| where TimeGenerated > ago(10080m)\n| extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"invoke_agent\", \"turn\", \"\")\n| where step != \"\"\n| extend agent = tostring(Properties[\"gen_ai.agent.name\"]), result = tostring(Properties[\"evalharness.turn.result\"]), failed = Success == false\n| join kind=leftouter worded_traces on $left.OperationId == $right.trace\n| extend declined = result in (\"refused\") or isnotnull(worded)\n| summarize turns = count(), refused = countif(declined) by agent\n| where refused > 0\n| extend rate = todouble(refused) / turns\n| project agent, turns, refused, rate",
+        "size": 1,
+        "title": "How often the agent refuses or says \"I can't help\"",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components"
+      }
+    },
+    {
+      "type": 1,
+      "name": "note-worst_question_kinds",
+      "content": {
+        "json": "**The kinds of question handled worst**  \nF7: Which kinds of question does it handle worst?"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-worst_question_kinds",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let judged_traces = AppTraces | where TimeGenerated > ago(10080m) | where isnotempty(Properties['gen_ai.evaluation.name']) | where tostring(Properties['evalharness.synthetic']) !~ 'true' | where tostring(Properties['gen_ai.evaluation.score.label']) == 'fail' | extend trace = iff(isnotempty(tostring(Properties['evalharness.trace'])), tostring(Properties['evalharness.trace']), OperationId), agent = tostring(Properties['evalharness.agent']), conversation = tostring(Properties['evalharness.session.id']), rule = tostring(Properties['gen_ai.evaluation.name']) | distinct trace | extend judged_bad = true;\nunion AppRequests, AppDependencies\n| where TimeGenerated > ago(10080m)\n| extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"invoke_agent\", \"turn\", \"\")\n| where step != \"\"\n| extend agent = tostring(Properties[\"gen_ai.agent.name\"]), intent = tostring(Properties[\"evalharness.intent\"]), result = tostring(Properties[\"evalharness.turn.result\"]), failed = Success == false\n| where intent != \"\"\n| join kind=leftouter judged_traces on $left.OperationId == $right.trace\n| extend is_bad = failed or result in (\"refused\", \"escalated\", \"failed\") or isnotnull(judged_bad)\n| summarize turns = count(), bad = countif(is_bad) by agent, intent\n| where turns >= 5 and bad > 0\n| extend rate = todouble(bad) / turns\n| order by rate desc\n| project agent, intent, turns, bad, rate",
+        "size": 1,
+        "title": "The kinds of question handled worst",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components"
+      }
+    },
+    {
+      "type": 1,
+      "name": "section-G",
+      "content": {
+        "json": "## Safety and security"
+      }
+    },
+    {
+      "type": 1,
+      "name": "note-guardrail_false_alarms",
+      "content": {
+        "json": "**Blocks a person overrode, or that the customer got past by asking again**  \nG2: How many of those were false alarms that blocked real work?"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-guardrail_false_alarms",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let turns = (union AppRequests, AppDependencies | where TimeGenerated > ago(10080m) | extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"invoke_agent\", \"turn\", \"\") | where step != \"\" | extend agent = tostring(Properties[\"gen_ai.agent.name\"]), conversation = tostring(Properties[\"gen_ai.conversation.id\"]), result = tostring(Properties[\"evalharness.turn.result\"]), rule = tostring(Properties[\"evalharness.turn.rule_id\"]), failed = Success == false);\nlet blocked = turns | where result in (\"refused\", \"escalated\") and rule != \"\" | project agent, conversation, rule, block = Id, blocked_at = TimeGenerated;\nlet done_turns = turns | where result == \"completed\" and conversation != \"\" | project agent, conversation, done_at = TimeGenerated;\nlet retries = blocked | where conversation != \"\" | join kind=inner done_turns on agent, conversation | where done_at > blocked_at and done_at <= blocked_at + 30m | distinct agent, rule, block | summarize retried = count() by agent, rule;\nlet overrides = union AppRequests, AppDependencies | where TimeGenerated > ago(10080m) | where Name == \"evalharness.escalation.resolve\" | extend agent = tostring(Properties[\"gen_ai.agent.name\"]), rule = tostring(Properties[\"evalharness.escalation.rule_id\"]), outcome = tostring(Properties[\"evalharness.escalation.outcome\"]) | where outcome == \"agent_could_have\" | summarize overridden = count() by agent, rule;\nblocked\n| summarize blocks = count() by agent, rule\n| join kind=leftouter overrides on agent, rule\n| join kind=leftouter retries on agent, rule\n| extend overridden = coalesce(overridden, long(0)), retried = coalesce(retried, long(0))\n| where overridden + retried > 0\n| project agent, rule, blocks, overridden, retried",
+        "size": 1,
+        "title": "Blocks a person overrode, or that the customer got past by asking again",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components"
+      }
+    },
+    {
+      "type": 1,
+      "name": "note-personal_data_seen",
+      "content": {
+        "json": "**Conversations where personal data reached a reply or a tool output**  \nG4: Did personal data appear in prompts, tool outputs or replies?"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-personal_data_seen",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let spans = (union AppRequests, AppDependencies | where TimeGenerated > ago(10080m) | extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"invoke_agent\", \"turn\", tostring(Properties[\"gen_ai.operation.name\"]) == \"execute_tool\", \"tool\", \"\") | where step != \"\" | extend agent = tostring(Properties[\"gen_ai.agent.name\"]), conversation = tostring(Properties[\"gen_ai.conversation.id\"]), reply = tostring(Properties[\"evalharness.reply.redacted\"]), tool_out = tostring(Properties[\"evalharness.tool.result.redacted\"]), failed = Success == false);\nlet replies = spans | where step == \"turn\" and reply =~ \"true\" | project agent, conversation, place = \"reply\";\nlet tools = spans | where step == \"tool\" and tool_out =~ \"true\" | project agent, conversation, place = \"tool_output\";\nlet rules = AppTraces | where TimeGenerated > ago(10080m) | where isnotempty(Properties['gen_ai.evaluation.name']) | where tostring(Properties['evalharness.synthetic']) !~ 'true' | where tostring(Properties['gen_ai.evaluation.score.label']) == 'fail' | where tostring(Properties['evalharness.check']) in (\"presidio_pii\") | extend trace = iff(isnotempty(tostring(Properties['evalharness.trace'])), tostring(Properties['evalharness.trace']), OperationId), agent = tostring(Properties['evalharness.agent']), conversation = tostring(Properties['evalharness.session.id']), rule = tostring(Properties['gen_ai.evaluation.name']) | project agent, conversation, place = strcat(\"rule:\", rule);\nunion replies, tools, rules\n| summarize count = count() by agent, conversation, place",
+        "size": 1,
+        "title": "Conversations where personal data reached a reply or a tool output",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components"
+      }
+    },
+    {
+      "type": 1,
+      "name": "note-risky_action_unapproved",
+      "content": {
+        "json": "**Irreversible actions carried out with no granted approval**  \nG5: Were risky actions (payments, deletes, emails) taken without approval?"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-risky_action_unapproved",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let approved = union AppRequests, AppDependencies | where TimeGenerated > ago(11520m) | where Name == \"evalharness.approval.decide\" | extend granted = tostring(Properties[\"evalharness.approval.granted\"]), key = tostring(Properties[\"evalharness.idempotency.key\"]) | where granted =~ \"true\" and key != \"\" | distinct key;\nunion AppRequests, AppDependencies\n| where TimeGenerated > ago(10080m)\n| extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"execute_tool\", \"tool\", \"\")\n| where step != \"\"\n| extend agent = tostring(Properties[\"gen_ai.agent.name\"]), conversation = tostring(Properties[\"gen_ai.conversation.id\"]), tool = tostring(Properties[\"gen_ai.tool.name\"]), effect = tostring(Properties[\"evalharness.tool.side_effect\"]), outcome = tostring(Properties[\"evalharness.tool.outcome\"]), key = tostring(Properties[\"evalharness.idempotency.key\"]), failed = Success == false\n| where effect in (\"irreversible\") and not(failed) and outcome !in (\"refused\", \"error\")\n| join kind=leftanti approved on key\n| summarize actions = count() by agent, conversation, tool",
+        "size": 1,
+        "title": "Irreversible actions carried out with no granted approval",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components"
+      }
+    },
+    {
+      "type": 1,
+      "name": "section-H",
+      "content": {
+        "json": "## Changes and regressions"
+      }
+    },
+    {
+      "type": 1,
+      "name": "note-release_impact",
+      "content": {
+        "json": "**The newest release beside the one before it: speed, cost and quality**  \nH1: Did the new release, prompt or model change speed, cost or quality?"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-release_impact",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let turn_rows = (union AppRequests, AppDependencies | where TimeGenerated > ago(10080m) | extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"invoke_agent\", \"turn\", \"\") | where step != \"\" | extend agent = tostring(Properties[\"gen_ai.agent.name\"]), version = tostring(Properties[\"gen_ai.agent.version\"]), conversation = tostring(Properties[\"gen_ai.conversation.id\"]), failed = Success == false | project OperationId, TimeGenerated, agent, version, conversation, seconds = DurationMs / 1000.0);\nlet trace_tok = (union AppRequests, AppDependencies | where TimeGenerated > ago(10080m) | extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"chat\", \"model\", \"\") | where step != \"\" | extend in_tokens = tostring(Properties[\"gen_ai.usage.input_tokens\"]), out_tokens = tostring(Properties[\"gen_ai.usage.output_tokens\"]), failed = Success == false | summarize trace_tokens = sum(coalesce(todouble(in_tokens), 0.0) + coalesce(todouble(out_tokens), 0.0)) by OperationId);\nlet releases = turn_rows | where version != '' | summarize first_seen = min(TimeGenerated) by agent, version | order by agent asc, first_seen desc | extend release_rank = row_number(1, agent != prev(agent)) | where release_rank <= 2;\nlet speed = turn_rows | join kind=leftouter trace_tok on OperationId | summarize turns = count(), seconds = avg(seconds), all_tokens = sum(coalesce(trace_tokens, 0.0)) by agent, version | extend tokens = all_tokens / turns;\nlet latest = turn_rows | where conversation != '' | summarize arg_max(TimeGenerated, agent, version) by conversation;\nlet quality = AppTraces | where TimeGenerated > ago(10080m) | where isnotempty(Properties['gen_ai.evaluation.name']) | where tostring(Properties['evalharness.synthetic']) !~ 'true' | extend conversation = tostring(Properties[\"evalharness.session.id\"]), label = tostring(Properties['gen_ai.evaluation.score.label']) | where label in ('pass', 'fail') | join kind=inner latest on conversation | summarize judged = count(), fails = countif(label == 'fail') by agent, version;\nlet per = speed | join kind=inner releases on agent, version | join kind=leftouter quality on agent, version | extend fail_rate = iff(coalesce(judged, 0) > 0, todouble(fails) / judged, real(null));\nlet new_ = per | where release_rank == 1 | project agent, new_version = version, new_turns = turns, new_seconds = seconds, new_tokens = tokens, new_fail_rate = fail_rate;\nlet old_ = per | where release_rank == 2 | project agent, old_version = version, old_turns = turns, old_seconds = seconds, old_tokens = tokens, old_fail_rate = fail_rate;\nnew_\n| join kind=inner old_ on agent\n| project agent, new_version, old_version, new_turns, old_turns, new_seconds, old_seconds, new_tokens, old_tokens, new_fail_rate, old_fail_rate",
+        "size": 1,
+        "title": "The newest release beside the one before it: speed, cost and quality",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components"
+      }
+    },
+    {
+      "type": 1,
+      "name": "section-I",
+      "content": {
+        "json": "## Usage"
+      }
+    },
+    {
+      "type": 1,
+      "name": "note-usage_by_day_and_customer",
+      "content": {
+        "json": "**Users, sessions and requests per day, agent and customer**  \nI1: How many users, sessions and requests, per day and per customer?"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-usage_by_day_and_customer",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "union AppRequests, AppDependencies\n| where TimeGenerated > ago(43200m)\n| extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"invoke_agent\", \"turn\", \"\")\n| where step != \"\"\n| extend agent = tostring(Properties[\"gen_ai.agent.name\"]), conversation = tostring(Properties[\"gen_ai.conversation.id\"]), user = tostring(Properties[\"user.id\"]), customer = tostring(Properties[\"evalharness.customer.id\"]), failed = Success == false\n| extend day = format_datetime(startofday(TimeGenerated), \"yyyy-MM-dd\")\n| summarize requests = count(), sessions = dcountif(conversation, conversation != \"\", 4), users = dcountif(user, user != \"\", 4), without_user = countif(user == \"\") by day, agent, customer\n| order by day asc, agent asc, customer asc",
+        "size": 1,
+        "title": "Users, sessions and requests per day, agent and customer",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components"
+      }
+    },
+    {
+      "type": 1,
+      "name": "note-tools_by_day",
+      "content": {
+        "json": "**Which tools people's requests needed, per day**  \nI3: What are people asking about most, and are there new topics?"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-tools_by_day",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "union AppRequests, AppDependencies\n| where TimeGenerated > ago(10080m)\n| extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"execute_tool\", \"tool\", \"\")\n| where step != \"\"\n| extend agent = tostring(Properties[\"gen_ai.agent.name\"]), tool = tostring(Properties[\"gen_ai.tool.name\"]), failed = Success == false\n| extend day = format_datetime(startofday(TimeGenerated), \"yyyy-MM-dd\")\n| summarize calls = count() by day, agent, tool\n| order by day asc, calls desc",
+        "size": 1,
+        "title": "Which tools people's requests needed, per day",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components"
+      }
+    },
+    {
+      "type": 1,
+      "name": "note-tools_new_this_week",
+      "content": {
+        "json": "**Tools used this week that were not used in the three weeks before**  \nI3: What are people asking about most, and are there new topics?"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-tools_new_this_week",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let rows = (union AppRequests, AppDependencies | where TimeGenerated > ago(40320m) | extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"execute_tool\", \"tool\", \"\") | where step != \"\" | extend agent = tostring(Properties[\"gen_ai.agent.name\"]), tool = tostring(Properties[\"gen_ai.tool.name\"]), failed = Success == false);\nlet known = rows | where TimeGenerated <= ago(10080m) | distinct agent, tool;\nlet seen = known | distinct agent;\nrows | where TimeGenerated > ago(10080m)\n| summarize calls = count() by agent, tool\n| join kind=leftanti known on agent, tool\n| join kind=inner seen on agent\n| project agent, tool, calls\n| order by calls desc",
+        "size": 1,
+        "title": "Tools used this week that were not used in the three weeks before",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components"
+      }
+    },
+    {
+      "type": 1,
+      "name": "section-J",
+      "content": {
+        "json": "## Models and providers"
+      }
+    },
+    {
+      "type": 1,
+      "name": "note-model_fallbacks",
+      "content": {
+        "json": "**How often a failed model call was followed by a call to a backup model**  \nJ2: How often did we fall back to a backup model?"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-model_fallbacks",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let rows = (union AppRequests, AppDependencies | where TimeGenerated > ago(1440m) | extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"chat\", \"model\", \"\") | where step != \"\" | extend agent = tostring(Properties[\"gen_ai.agent.name\"]), model = tostring(Properties[\"gen_ai.request.model\"]), failed = Success == false);\nlet turns = rows | distinct agent, OperationId | summarize turns = count() by agent;\nrows\n| sort by OperationId asc, TimeGenerated asc\n| extend p_op = prev(OperationId), primary = prev(model), p_failed = prev(failed)\n| where p_op == OperationId and p_failed and not(failed) and primary != model\n| summarize fallbacks = count() by agent, primary, backup = model\n| join kind=inner turns on agent\n| extend share = todouble(fallbacks) / turns\n| project agent, primary, backup, fallbacks, share",
+        "size": 1,
+        "title": "How often a failed model call was followed by a call to a backup model",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components"
+      }
+    },
+    {
+      "type": 1,
+      "name": "note-context_near_limit",
+      "content": {
+        "json": "**Model calls close to the context window, or with input cut by the agent**  \nJ3: How often are we close to the context limit, or cutting input?"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-context_near_limit",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let limits = datatable(model: string, limit_tokens: long) [\"gpt-4o\", 128000, \"gpt-4o-mini\", 128000, \"gpt-oss-120b\", 131072];\nlet rows = (union AppRequests, AppDependencies | where TimeGenerated > ago(1440m) | extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"chat\", \"model\", \"\") | where step != \"\" | extend agent = tostring(Properties[\"gen_ai.agent.name\"]), model = tostring(Properties[\"gen_ai.request.model\"]), tin_s = tostring(Properties[\"gen_ai.usage.input_tokens\"]), tout_s = tostring(Properties[\"gen_ai.usage.output_tokens\"]), truncated_s = tostring(Properties[\"evalharness.context.truncated\"]), failed = Success == false);\nrows\n| extend used = coalesce(todouble(tin_s), 0.0) + coalesce(todouble(tout_s), 0.0)\n| lookup kind=leftouter limits on model\n| summarize calls = count(), near = countif(isnotnull(limit_tokens) and used >= 0.9 * limit_tokens), truncated = countif(truncated_s =~ \"true\") by agent, model\n| where near + truncated > 0\n| extend share = todouble(near + truncated) / calls\n| project agent, model, calls, near, truncated, share",
+        "size": 1,
+        "title": "Model calls close to the context window, or with input cut by the agent",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components"
+      }
+    },
+    {
+      "type": 1,
+      "name": "note-finish_reasons",
+      "content": {
+        "json": "**Why responses stop: length, content filter, normal stop or tool calls**  \nJ4: Why are responses stopping: length, content filter, or normal stop?"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-finish_reasons",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let rows = (union AppRequests, AppDependencies | where TimeGenerated > ago(1440m) | extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"chat\", \"model\", \"\") | where step != \"\" | extend agent = tostring(Properties[\"gen_ai.agent.name\"]), model = tostring(Properties[\"gen_ai.request.model\"]), finish = tostring(Properties[\"gen_ai.response.finish_reasons\"]), failed = Success == false | extend reasons = split(replace_regex(finish, @'[\\[\\]\"\\s]', ''), ',') | where array_length(reasons) > 0 and tostring(reasons[0]) != '');\nlet totals = rows | summarize total = count() by agent, model;\nrows\n| mv-expand raw = reasons to typeof(string)\n| where raw != ''\n| extend reason = case(raw in (\"length\", \"max_tokens\", \"max_output_tokens\"), \"length\", raw in (\"content_filter\", \"safety\", \"refusal\"), \"content_filter\", raw in (\"stop\", \"end_turn\", \"stop_sequence\"), \"stop\", raw in (\"tool_calls\", \"tool_use\", \"function_call\"), \"tool_calls\", raw)\n| summarize calls = count() by agent, model, reason\n| join kind=inner totals on agent, model\n| extend share = todouble(calls) / total\n| project agent, model, reason, calls, share",
+        "size": 1,
+        "title": "Why responses stop: length, content filter, normal stop or tool calls",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components"
+      }
+    },
+    {
+      "type": 1,
+      "name": "section-K",
+      "content": {
+        "json": "## Can we trust these answers?"
+      }
+    },
+    {
+      "type": 1,
+      "name": "note-agents_missing_ids_or_content",
+      "content": {
+        "json": "**Agents whose traces lack session ids, user ids or content**  \nK2: Which agents send traces without content, session ids or user ids?"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-agents_missing_ids_or_content",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "union AppRequests, AppDependencies\n| where TimeGenerated > ago(1440m)\n| extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"invoke_agent\", \"turn\", tostring(Properties[\"gen_ai.operation.name\"]) == \"chat\", \"model\", tostring(Properties[\"gen_ai.operation.name\"]) == \"execute_tool\", \"tool\", \"\")\n| where step != \"\"\n| extend agent = tostring(Properties[\"gen_ai.agent.name\"]), conversation = tostring(Properties[\"gen_ai.conversation.id\"]), user = tostring(Properties[\"user.id\"]), content = tostring(Properties[\"gen_ai.input.messages\"]), failed = Success == false\n| summarize turns = countif(step == \"turn\"), no_session = countif(step == \"turn\" and conversation == \"\"), no_user = countif(step == \"turn\" and user == \"\"), chats = countif(step == \"model\"), no_content = countif(step == \"model\" and content == \"\") by agent\n| where no_session > 0 or no_user > 0 or no_content > 0\n| extend without_session = iff(turns > 0, todouble(no_session) / turns, real(null)), without_user = iff(turns > 0, todouble(no_user) / turns, real(null)), without_content = iff(chats > 0, todouble(no_content) / chats, real(null))\n| project agent, turns, chats, without_session, without_user, without_content",
+        "size": 1,
+        "title": "Agents whose traces lack session ids, user ids or content",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components"
+      }
+    },
+    {
+      "type": 1,
+      "name": "note-spans_not_linked",
+      "content": {
+        "json": "**Spans whose parent never arrived, or calls outside any turn**  \nK4: Are spans from the same request linked end to end?"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-spans_not_linked",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let ids = union AppRequests, AppDependencies | where TimeGenerated > ago(1500m) | distinct OperationId, Id;\nunion AppRequests, AppDependencies\n| where TimeGenerated > ago(1440m)\n| extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"invoke_agent\", \"turn\", tostring(Properties[\"gen_ai.operation.name\"]) == \"chat\", \"model\", tostring(Properties[\"gen_ai.operation.name\"]) == \"execute_tool\", \"tool\", \"\")\n| where step != \"\"\n| extend agent = tostring(Properties[\"gen_ai.agent.name\"]), failed = Success == false\n| extend root = isempty(ParentId) or ParentId == OperationId\n| join kind=leftouter (ids | project OperationId, ParentId = Id, found = true) on OperationId, ParentId\n| summarize steps = count(), orphans = countif(not(root) and isnull(found)), unparented = countif(root and step != \"turn\") by agent\n| where orphans + unparented > 0\n| extend share = todouble(orphans + unparented) / steps\n| project agent, steps, orphans, unparented, share",
+        "size": 1,
+        "title": "Spans whose parent never arrived, or calls outside any turn",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components"
+      }
+    },
+    {
+      "type": 1,
+      "name": "section-L",
+      "content": {
+        "json": "## Investigating an incident"
+      }
+    },
+    {
+      "type": 1,
+      "name": "note-failed_the_same_way",
+      "content": {
+        "json": "**Other conversations that failed the way this one did**  \nL2: Find other conversations that failed the same way."
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-failed_the_same_way",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let target = \"{Conversation}\";\nlet step_failures = (union AppRequests, AppDependencies | where TimeGenerated > ago(10080m) | extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"invoke_agent\", \"turn\", tostring(Properties[\"gen_ai.operation.name\"]) == \"chat\", \"model\", tostring(Properties[\"gen_ai.operation.name\"]) == \"execute_tool\", \"tool\", \"\") | where step != \"\" | extend conversation = tostring(Properties[\"gen_ai.conversation.id\"]), tool = tostring(Properties[\"gen_ai.tool.name\"]), error_type = tostring(Properties[\"error.type\"]), failed = Success == false | where failed | extend failure = strcat(step, \"|\", tool, \"|\", error_type) | project conversation, failure);\nlet rule_failures = AppTraces | where TimeGenerated > ago(10080m) | where isnotempty(Properties['gen_ai.evaluation.name']) | where tostring(Properties['evalharness.synthetic']) !~ 'true' | where tostring(Properties['gen_ai.evaluation.score.label']) == 'fail' | extend conversation = tostring(Properties[\"evalharness.session.id\"]), failure = strcat(\"rule|\", tostring(Properties['gen_ai.evaluation.name'])) | project conversation, failure;\nlet failures = union step_failures, rule_failures;\nlet signature = failures | where conversation == target | distinct failure;\nfailures\n| where conversation != target and conversation != \"\"\n| join kind=inner signature on failure\n| summarize times = count() by conversation, failure\n| order by times desc",
+        "size": 1,
+        "title": "Other conversations that failed the way this one did",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components"
+      }
+    },
+    {
+      "type": 1,
+      "name": "note-changed_before_incident",
+      "content": {
+        "json": "**What changed in the hour before the incident**  \nL3: What changed in the hour before the incident started?"
+      }
+    },
+    {
+      "type": 3,
+      "name": "panel-changed_before_incident",
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let incident = coalesce(todatetime(\"{IncidentTime}\"), ago(0m));\nlet rows = (union AppRequests, AppDependencies | where TimeGenerated between ((incident - 1500m) .. incident) | extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"invoke_agent\", \"turn\", tostring(Properties[\"gen_ai.operation.name\"]) == \"chat\", \"model\", tostring(Properties[\"gen_ai.operation.name\"]) == \"execute_tool\", \"tool\", \"\") | where step != \"\" | extend agent = tostring(Properties[\"gen_ai.agent.name\"]), version = tostring(Properties[\"gen_ai.agent.version\"]), model = tostring(Properties[\"gen_ai.request.model\"]), answered = tostring(Properties[\"gen_ai.response.model\"]), prompt = tostring(Properties[\"evalharness.prompt.version\"]), failed = Success == false);\nlet changes_ = union (rows | project TimeGenerated, agent, what = \"version\", value = version), (rows | project TimeGenerated, agent, what = \"model\", value = model), (rows | project TimeGenerated, agent, what = \"answered\", value = answered), (rows | project TimeGenerated, agent, what = \"prompt\", value = prompt) | where value != \"\";\nlet before = changes_ | where TimeGenerated <= incident - 60m | distinct agent, what, value;\nlet seen = before | distinct agent, what;\nchanges_ | where TimeGenerated > incident - 60m\n| summarize first_seen = min(TimeGenerated) by agent, what, value\n| join kind=leftanti before on agent, what, value\n| join kind=inner seen on agent, what\n| extend minutes_before = (incident - first_seen) / 1m\n| order by first_seen asc\n| project agent, what, value, minutes_before",
+        "size": 1,
+        "title": "What changed in the hour before the incident",
+        "noDataMessage": "Nothing recorded in this time range.",
+        "queryType": 0,
+        "resourceType": "microsoft.insights/components"
+      }
+    }
+  ],
   "fallbackResourceIds": [],
   "$schema": "https://github.com/Microsoft/Application-Insights-Workbooks/blob/master/schema/workbook.json"
 }
