@@ -92,7 +92,7 @@ def _missing(vocab: Vocabulary):
                 out[(agent,)] = {
                     "expected": float(expected),
                     "arrived": float(arrived),
-                    "missing": share,
+                    "share_missing": share,
                 }
         return out
 
@@ -331,7 +331,7 @@ def insights(vocab: Vocabulary = GENAI) -> tuple[Insight, ...]:
                     "three numbered turns never arrived",
                     gaps,
                     now=now,
-                    expect={("claims",): {"expected": 30, "arrived": 27, "missing": 0.1}},
+                    expect={("claims",): {"expected": 30, "arrived": 27, "share_missing": 0.1}},
                 ),
                 Case("every numbered turn arrived", whole, now=now),
                 Case("a lost first or last turn cannot be seen", edges, now=now),
