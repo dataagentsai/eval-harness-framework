@@ -1,0 +1,1511 @@
+{
+ "about": "Phase 0 of T-168 (19 Dec 2026): for each of the 50 unbuilt or partly built ops questions, whether each platform answers it natively, from its current documentation read by a research agent. Not tested against the live services. A 'partly' means the data is there and the exact answer needs custom work, which 'missing' says. Proposed verdict rule: ADOPT = two or more platforms answer natively; ADOPT+THIN = one does or three or more partly, so we point at the screen and build only what is missing; BUILD = otherwise. Rule is a first cut and the owner confirms.",
+ "caveats": [
+  "Azure agent marked 'partly' wherever a claim was unverified, so its 30 partly includes doubtful ones.",
+  "LangSmith changelog was searched, not read.",
+  "Grafana agent could not read the current OTel GenAI spec pages (moved repo; 404) and used the attribute registry and a third-party explainer.",
+  "All gen_ai.* OTel conventions are still at Development stability."
+ ],
+ "questions": {
+  "A1": {
+   "ask": "Is any agent failing right now? What's the error rate in the last 15 minutes against normal?",
+   "verdict": "ADOPT",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "Dashboard count of level:ERROR; Monitors/alerts with fixed threshold",
+     "missing": "No error-rate vs normal baseline (fixed thresholds only; ratio only via 2-query formula)",
+     "url": "https://langfuse.com/docs/metrics/features/alerts"
+    },
+    "langsmith": {
+     "native": "yes",
+     "screen": "Prebuilt project dashboard (error rate) + Errors alert",
+     "missing": "Baseline-vs-normal comparison is visual only; alert uses fixed threshold",
+     "url": "https://docs.langchain.com/langsmith/dashboards"
+    },
+    "azure": {
+     "native": "partly",
+     "screen": "Foundry agent Monitor tab (run success rate, errors) + App Insights Agents view; alerts preview",
+     "missing": "Dashboard compares to prior period; no built-in 'vs normal' baseline for 15 min window (use alert rule/KQL)",
+     "url": "https://learn.microsoft.com/azure/foundry/observability/how-to/how-to-monitor-agents-dashboard"
+    },
+    "grafana": {
+     "native": "yes",
+     "screen": "Agent Observability Overview: error rate KPI + Needs attention (sudden change vs previous window)",
+     "missing": "",
+     "url": "https://grafana.com/docs/grafana-cloud/observe-and-act/agent-observability/guides/dashboards/"
+    }
+   }
+  },
+  "A2": {
+   "ask": "Is the model provider slow, down or throttling us (429s, timeouts)?",
+   "verdict": "ADOPT+THIN",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "Dashboard/alerts on ERROR count, latency; statusMessage filter",
+     "missing": "No provider-health or 429/timeout classification; needs status text captured; no group-by in alerts",
+     "url": "https://langfuse.com/docs/metrics/features/custom-dashboards"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Custom chart: errors by model/provider; error alert",
+     "missing": "No 429/timeout classification; error text must be filtered manually",
+     "url": "https://docs.langchain.com/langsmith/dashboards"
+    },
+    "azure": {
+     "native": "yes",
+     "screen": "Azure Monitor metrics on Foundry/OpenAI resource: Azure OpenAI Requests by status code (429), TTFT, Time to Response; alertable",
+     "missing": "Only model-deployment side; non-Azure providers not covered",
+     "url": "https://learn.microsoft.com/azure/foundry/openai/monitor-openai-reference"
+    },
+    "grafana": {
+     "native": "partly",
+     "screen": "Performance tab: Errors by code; gen_ai.client.operation.duration with error.type",
+     "missing": "No split of 429 vs timeout vs outage unless instrumentation sets error.type; no provider status feed",
+     "url": "https://grafana.com/docs/grafana-cloud/observe-and-act/agent-observability/guides/dashboards/"
+    }
+   }
+  },
+  "A4": {
+   "ask": "Are requests queuing, with time to first token going up?",
+   "verdict": "ADOPT+THIN",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "TTFT and latency measures in dashboards/alerts",
+     "missing": "TTFT only if completion start time is instrumented; queue depth/wait not modelled",
+     "url": "https://langfuse.com/docs/metrics/features/metrics-api"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Custom chart: time-to-first-token p50/p99",
+     "missing": "TTFT only if streaming traced; no queue-depth metric; TTFT not an alert metric",
+     "url": "https://docs.langchain.com/langsmith/dashboards"
+    },
+    "azure": {
+     "native": "partly",
+     "screen": "Azure Monitor metric Normalized Time to First Byte and Time to Response per deployment",
+     "missing": "No queue-depth view; TTFT per agent run only in voice dashboards; Time to Response not on Standard",
+     "url": "https://learn.microsoft.com/azure/foundry/openai/monitor-openai-reference"
+    },
+    "grafana": {
+     "native": "partly",
+     "screen": "Performance tab: TTFT for streaming agents (gen_ai.client.operation.time_to_first_chunk)",
+     "missing": "No queue-depth signal; server.* metrics only exist for self-hosted inference",
+     "url": "https://grafana.com/docs/grafana-cloud/observe-and-act/agent-observability/guides/dashboards/"
+    }
+   }
+  },
+  "A5": {
+   "ask": "Did anything start failing right after a deployment?",
+   "verdict": "ADOPT+THIN",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "Dashboards/Metrics API filter or group by release, version, promptVersion",
+     "missing": "No deployment markers or auto before/after; time-series needs filter to one value; manual compare",
+     "url": "https://langfuse.com/docs/metrics/features/metrics-api"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Alerts on errors/latency; tag/metadata group-by",
+     "missing": "No deployment-event marker; must tag runs with version and group by it",
+     "url": "https://docs.langchain.com/langsmith/dashboards"
+    },
+    "azure": {
+     "native": "partly",
+     "screen": "Foundry Monitor tab agent version filter; immutable agent versions; App Insights Application Map/failures",
+     "missing": "No deploy-marker overlay for agents; before/after comparison is manual (time range + version filter)",
+     "url": "https://learn.microsoft.com/azure/foundry/observability/how-to/how-to-monitor-agents-dashboard"
+    },
+    "grafana": {
+     "native": "partly",
+     "screen": "Agent versions: compare errors/latency/cost per version; Overview trends",
+     "missing": "No documented deploy markers or auto-alert on regression after a release",
+     "url": "https://grafana.com/docs/grafana-cloud/observe-and-act/agent-observability/"
+    }
+   }
+  },
+  "B2": {
+   "ask": "Where does the time go: model, tools, retrieval, or waiting?",
+   "verdict": "ADOPT+THIN",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "Dashboard group by observation type/name on latency; trace timeline view",
+     "missing": "Waiting/queue time not distinguished; aggregate split depends on span naming",
+     "url": "https://langfuse.com/docs/metrics/features/metrics-api"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Trace tree waterfall; Run Types and Tools dashboard sections",
+     "missing": "No aggregate time split by model/tool/retrieval; per-run-name latency charts only",
+     "url": "https://docs.langchain.com/langsmith/dashboards"
+    },
+    "azure": {
+     "native": "partly",
+     "screen": "Foundry Traces / Trace Replay waterfall (Trajectories view); App Insights end-to-end transaction view",
+     "missing": "No aggregate breakdown of time by model/tool/retrieval; per-trace only unless KQL/workbook",
+     "url": "https://learn.microsoft.com/azure/foundry/observability/how-to/trace-agent-replay"
+    },
+    "grafana": {
+     "native": "partly",
+     "screen": "Tools tab latency + LLM latency; gen_ai.execute_tool.duration, invoke_agent.duration (experimental)",
+     "missing": "No single model/tool/retrieval/wait breakdown panel; wait time needs Tempo trace reading",
+     "url": "https://grafana.com/docs/grafana-cloud/observe-and-act/agent-observability/guides/dashboards/"
+    }
+   }
+  },
+  "B4": {
+   "ask": "How many requests timed out or were cut off?",
+   "verdict": "ADOPT+THIN",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "Filter level:ERROR / statusMessage on observations",
+     "missing": "No timeout/cutoff concept; needs instrumentation to flag them",
+     "url": "https://langfuse.com/docs/metrics/features/metrics-api"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Filter on error status; custom chart",
+     "missing": "No timeout classification unless the error text/metadata is searched",
+     "url": "https://docs.langchain.com/langsmith/filter-traces-in-application"
+    },
+    "azure": {
+     "native": "partly",
+     "screen": "App Insights Agents view 'traces with Gen AI errors'; KQL on error.type/duration",
+     "missing": "No dedicated timeout/truncation metric; needs KQL on error.type and finish reasons",
+     "url": "https://learn.microsoft.com/azure/azure-monitor/app/agents-view"
+    },
+    "grafana": {
+     "native": "partly",
+     "screen": "Errors by code; operation.duration with error.type",
+     "missing": "No built-in timeout/truncation counter; finish_reasons only a span attribute (TraceQL)",
+     "url": "https://grafana.com/docs/grafana-cloud/observe-and-act/agent-observability/guides/dashboards/"
+    }
+   }
+  },
+  "B5": {
+   "ask": "Is time to first token within our target?",
+   "verdict": "ADOPT",
+   "platforms": {
+    "langfuse": {
+     "native": "yes",
+     "screen": "Dashboard/alert on p50-p99 timeToFirstToken measure",
+     "missing": "Requires completion_start_time to be set by SDK/instrumentation",
+     "url": "https://langfuse.com/docs/metrics/features/metrics-api"
+    },
+    "langsmith": {
+     "native": "yes",
+     "screen": "Custom chart TTFT p50/p99 (KPI/line)",
+     "missing": "",
+     "url": "https://docs.langchain.com/langsmith/dashboards"
+    },
+    "azure": {
+     "native": "partly",
+     "screen": "Azure Monitor Normalized TTFT metric per deployment; voice agents show TTFT charts in Foundry",
+     "missing": "Not in standard agent dashboard; no target/SLO tracking built in beyond a metric alert",
+     "url": "https://learn.microsoft.com/azure/foundry/openai/monitor-openai-reference"
+    },
+    "grafana": {
+     "native": "partly",
+     "screen": "Performance tab TTFT panel; Create alert on panel",
+     "missing": "No SLO target line; target comparison needs alert/threshold set by you",
+     "url": "https://grafana.com/docs/grafana-cloud/observe-and-act/agent-observability/guides/dashboards/"
+    }
+   }
+  },
+  "C1": {
+   "ask": "What did we spend today and this month, and are we on track against budget?",
+   "verdict": "ADOPT+THIN",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "Cost dashboards (day/month, totalCost); cost alerts",
+     "missing": "No budget-vs-forecast tracking; budgets only for AI Gateway keys/users",
+     "url": "https://langfuse.com/blog/2026-11-30-langfuse-november-update"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Cost & Tokens dashboard; Cost alert",
+     "missing": "No budget feature or month-to-date vs budget projection",
+     "url": "https://docs.langchain.com/langsmith/cost-tracking"
+    },
+    "azure": {
+     "native": "partly",
+     "screen": "Foundry Fleet/Cost page (Azure Cost Management) + FoundryModelEstimatedCost metric; Azure Cost Mgmt budgets",
+     "missing": "Budget on-track view is Cost Management, not Foundry; lag 8-24h; per-agent only for tokens",
+     "url": "https://learn.microsoft.com/azure/foundry/control-plane/monitor-fleet"
+    },
+    "grafana": {
+     "native": "partly",
+     "screen": "Usage & cost tab: estimated cost over time; suggested alert on daily cost over budget",
+     "missing": "No budget object or burn-rate view; cost uses prices you configure (OTel defines no cost metric)",
+     "url": "https://grafana.com/docs/grafana-cloud/observe-and-act/agent-observability/guides/dashboards/"
+    }
+   }
+  },
+  "C2": {
+   "ask": "What does one resolved task cost, by agent, model, customer and feature?",
+   "verdict": "ADOPT+THIN",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "Dashboard cost by user/model/tags with score counts",
+     "missing": "Cost per resolved task needs outcome score and formula; group by metadata unsupported; no per-customer unless userId/tags",
+     "url": "https://langfuse.com/docs/metrics/features/custom-dashboards"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Custom charts: cost grouped by metadata/tag/user/run name",
+     "missing": "Needs outcome as feedback/metadata; cost-per-resolved ratio needs ratio chart setup; group-by one dim",
+     "url": "https://docs.langchain.com/langsmith/dashboards"
+    },
+    "azure": {
+     "native": "no",
+     "screen": "Tokens/cost per agent exist; no outcome concept",
+     "missing": "Cost per resolved task needs outcome labelling and custom join; customer/feature dimension is custom",
+     "url": "https://learn.microsoft.com/azure/foundry/observability/how-to/how-to-monitor-agents-dashboard"
+    },
+    "grafana": {
+     "native": "partly",
+     "screen": "Cost by agent/model/any Prometheus label breakdown",
+     "missing": "No outcome/resolved-task concept; needs your own resolved counter joined to cost",
+     "url": "https://grafana.com/docs/grafana-cloud/observe-and-act/agent-observability/guides/dashboards/"
+    }
+   }
+  },
+  "C3": {
+   "ask": "Which 20 conversations cost the most?",
+   "verdict": "ADOPT",
+   "platforms": {
+    "langfuse": {
+     "native": "yes",
+     "screen": "Dashboard top-list by sessionId/traceId sum totalCost; sessions/traces table; drill into trace",
+     "missing": "",
+     "url": "https://langfuse.com/docs/metrics/features/metrics-api"
+    },
+    "langsmith": {
+     "native": "yes",
+     "screen": "Threads tab with per-thread cost; runs table cost column",
+     "missing": "Needs session_id/thread_id on all runs; sort-by-cost not documented",
+     "url": "https://docs.langchain.com/langsmith/threads"
+    },
+    "azure": {
+     "native": "partly",
+     "screen": "App Insights Agents search sorted by 'Most tokens used', open transaction details",
+     "missing": "Ranks by tokens, not dollars; top-20 by cost needs KQL with price table",
+     "url": "https://learn.microsoft.com/azure/azure-monitor/app/agents-view"
+    },
+    "grafana": {
+     "native": "partly",
+     "screen": "Overview top conversations; conversation view shows token and cost breakdown",
+     "missing": "Top-20-by-cost ranking not documented as a named panel",
+     "url": "https://grafana.com/docs/grafana-cloud/observe-and-act/agent-observability/guides/dashboards/"
+    }
+   }
+  },
+  "C4": {
+   "ask": "How much went on waste: retries, loops, failed runs, oversized context?",
+   "verdict": "ADOPT+THIN",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "Cost filtered by level:ERROR; trace view",
+     "missing": "No built-in waste classification (retries, loops, oversized context)",
+     "url": "https://langfuse.com/docs/metrics/features/custom-dashboards"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Cost charts filtered by error status; token charts",
+     "missing": "No retry/loop/oversized-context waste classification",
+     "url": "https://docs.langchain.com/langsmith/dashboards"
+    },
+    "azure": {
+     "native": "partly",
+     "screen": "Token charts, error views, traces; Foundry Insights",
+     "missing": "No waste classification (retries/loops/oversized context); needs custom KQL",
+     "url": "https://learn.microsoft.com/azure/azure-monitor/app/agents-view"
+    },
+    "grafana": {
+     "native": "partly",
+     "screen": "Cost by model, tool calls per operation, error rate",
+     "missing": "No waste classifier for retries/loops/oversized context",
+     "url": "https://grafana.com/docs/grafana-cloud/observe-and-act/agent-observability/guides/dashboards/"
+    }
+   }
+  },
+  "C5": {
+   "ask": "Is token use per conversation creeping up?",
+   "verdict": "ADOPT",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "Token measures over time",
+     "missing": "Per-conversation statistic across groups not computable in formulas (docs say so)",
+     "url": "https://langfuse.com/docs/metrics/features/custom-dashboards"
+    },
+    "langsmith": {
+     "native": "yes",
+     "screen": "Custom chart: tokens avg per trace over time; thread tokens",
+     "missing": "Per-conversation needs thread view; trend is by trace",
+     "url": "https://docs.langchain.com/langsmith/dashboards"
+    },
+    "azure": {
+     "native": "yes",
+     "screen": "App Insights Agent details Dashboard: 'Tokens per agent invocation' over time",
+     "missing": "Per invocation, not per conversation (group by conversation.id needs KQL)",
+     "url": "https://learn.microsoft.com/azure/azure-monitor/app/agents-view"
+    },
+    "grafana": {
+     "native": "partly",
+     "screen": "Usage & cost: token usage trends (gen_ai_client_token_usage)",
+     "missing": "Per-conversation average not a documented panel",
+     "url": "https://grafana.com/docs/grafana-cloud/observe-and-act/agent-observability/guides/dashboards/"
+    }
+   }
+  },
+  "C6": {
+   "ask": "What's our prompt-cache hit rate, and what did caching save?",
+   "verdict": "ADOPT",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "usageDetails track cache_read tokens with own prices",
+     "missing": "No documented cache hit rate or savings view; chartability of cache keys not confirmed",
+     "url": "https://langfuse.com/docs/observability/features/token-and-cost-tracking"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Cache tokens in input_token_details, priced separately",
+     "missing": "No cache-hit-rate chart or savings figure documented",
+     "url": "https://docs.langchain.com/langsmith/cost-tracking"
+    },
+    "azure": {
+     "native": "yes",
+     "screen": "App Insights Token consumption: cached vs uncached input, Cache ratio, Repeated input avoided; metric Prompt Token Cache Match Rate",
+     "missing": "Dollar savings not computed; match-rate metric only PTU deployments",
+     "url": "https://learn.microsoft.com/azure/azure-monitor/app/agents-view"
+    },
+    "grafana": {
+     "native": "yes",
+     "screen": "Usage & cost: cache hit rate, cache read tokens, savings, hit rate by model",
+     "missing": "",
+     "url": "https://grafana.com/docs/grafana-cloud/observe-and-act/agent-observability/guides/dashboards/"
+    }
+   }
+  },
+  "C7": {
+   "ask": "Would a cheaper model do for some of the traffic?",
+   "verdict": "ADOPT+THIN",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "Experiments/datasets compare models side by side; LLM-judge scores",
+     "missing": "No recommendation of which traffic could use cheaper model",
+     "url": "https://langfuse.com/docs/evaluation/overview"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Online evaluators + experiment comparison across models",
+     "missing": "Not an automated cheaper-model recommendation; user builds the test",
+     "url": "https://docs.langchain.com/langsmith/online-evaluations"
+    },
+    "azure": {
+     "native": "partly",
+     "screen": "Foundry model comparison/evals, agent optimizer (model selection), model leaderboard",
+     "missing": "No automatic analysis of production traffic for cheaper-model fit; needs eval replay of traces",
+     "url": "https://learn.microsoft.com/azure/foundry/agents/concepts/agent-optimizer-overview"
+    },
+    "grafana": {
+     "native": "partly",
+     "screen": "Cost by model + eval pass rate by model; Experiments compare models/prompts",
+     "missing": "No automatic cheaper-model recommendation; needs experiment you design",
+     "url": "https://grafana.com/docs/grafana-cloud/observe-and-act/agent-observability/"
+    }
+   }
+  },
+  "D1": {
+   "ask": "Which tools fail most, and with what error?",
+   "verdict": "ADOPT",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "Observations table/dashboard: type TOOL, level ERROR, group by name",
+     "missing": "statusMessage is filter only, not a group-by dimension; error text grouping manual",
+     "url": "https://langfuse.com/docs/observability/features/observation-types"
+    },
+    "langsmith": {
+     "native": "yes",
+     "screen": "Dashboard Tools section (top 5 tools errors/latency); filter errored tool runs",
+     "missing": "Only top 5 tools; error text grouping manual",
+     "url": "https://docs.langchain.com/langsmith/dashboards"
+    },
+    "azure": {
+     "native": "yes",
+     "screen": "App Insights Agents view: Tool Calls tile (counts, durations, errors) with trace drilldown",
+     "missing": "Error text breakdown needs trace drill or KQL",
+     "url": "https://learn.microsoft.com/azure/azure-monitor/app/agents-view"
+    },
+    "grafana": {
+     "native": "partly",
+     "screen": "Tools tab: most errors, tool error rate, slowest tools P95",
+     "missing": "Error message/type breakdown per tool not documented",
+     "url": "https://grafana.com/docs/grafana-cloud/observe-and-act/agent-observability/guides/dashboards/"
+    }
+   }
+  },
+  "D3": {
+   "ask": "How often does the agent call a tool with wrong or invalid arguments?",
+   "verdict": "ADOPT+THIN",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "Tool observations input/output; LLM-judge evaluators",
+     "missing": "No built-in invalid-argument detection; needs error capture or custom evaluator",
+     "url": "https://langfuse.com/docs/observability/features/observation-types"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Filter tool runs by error; online LLM judge",
+     "missing": "No built-in invalid-argument detection",
+     "url": "https://docs.langchain.com/langsmith/online-evaluations"
+    },
+    "azure": {
+     "native": "partly",
+     "screen": "Foundry agent evaluators for tool call accuracy / tool input accuracy (continuous evaluation)",
+     "missing": "Scored on sampled traffic, not a count of every invalid call; schema validation errors need KQL",
+     "url": "https://learn.microsoft.com/azure/foundry/observability/how-to/continuous-scheduled-evaluation"
+    },
+    "grafana": {
+     "native": "no",
+     "screen": "None documented",
+     "missing": "Invalid-argument calls not distinguished from other tool errors; args only in opt-in content",
+     "url": "https://www.dash0.com/knowledge/opentelemetry-genai-semantic-conventions-explained"
+    }
+   }
+  },
+  "D4": {
+   "ask": "Which outside APIs behind the tools are failing?",
+   "verdict": "ADOPT+THIN",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "Spans/tool observations with ERROR level, filter by name",
+     "missing": "Only if outside API calls are instrumented as spans; no dependency health view",
+     "url": "https://langfuse.com/docs/observability/features/observation-types"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Tool run errors by run name",
+     "missing": "Tool-name not downstream API; HTTP spans only if instrumented",
+     "url": "https://docs.langchain.com/langsmith/dashboards"
+    },
+    "azure": {
+     "native": "partly",
+     "screen": "App Insights Application Map and dependency failures if tool backends are instrumented",
+     "missing": "Needs downstream instrumentation; not agent-specific; remote MCP/tools opaque unless traced",
+     "url": "https://learn.microsoft.com/azure/azure-monitor/app/agents-view"
+    },
+    "grafana": {
+     "native": "partly",
+     "screen": "Tempo service graph for spans with peer attributes; tool error rate",
+     "missing": "Downstream API failures need those APIs instrumented; not an agent dashboard",
+     "url": "https://grafana.com/docs/grafana-cloud/observe-and-act/agent-observability/guides/dashboards/"
+    }
+   }
+  },
+  "D6": {
+   "ask": "Was any tool called that the agent shouldn't use?",
+   "verdict": "ADOPT+THIN",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "Observations filter calledToolNames / toolCalls",
+     "missing": "No allowed-tool policy; manual filter or custom evaluator",
+     "url": "https://langfuse.com/docs/metrics/features/metrics-api"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Filter by tool-call output key; custom chart by run name",
+     "missing": "No allow-list policy check; build as an evaluator",
+     "url": "https://docs.langchain.com/langsmith/filter-traces-in-application"
+    },
+    "azure": {
+     "native": "partly",
+     "screen": "Foundry red teaming Prohibited actions evaluator; guardrail tool controls; tool-call spans in traces",
+     "missing": "No runtime allow-list violation report out of box; prohibited-actions eval is test-time/sampled",
+     "url": "https://learn.microsoft.com/azure/foundry/concepts/evaluation-evaluators/risk-safety-evaluators"
+    },
+    "grafana": {
+     "native": "partly",
+     "screen": "TraceQL on gen_ai.tool.name; Tools tab lists tools used",
+     "missing": "No allow-list/policy panel; alert on forbidden tool name is custom",
+     "url": "https://grafana.com/docs/grafana-cloud/observe-and-act/agent-observability/guides/dashboards/"
+    }
+   }
+  },
+  "E1": {
+   "ask": "How many steps does a task take on average, and which ones take far more?",
+   "verdict": "ADOPT+THIN",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "Observation count per trace in tables; count measure",
+     "missing": "Avg steps per task and outliers not a direct chart (per-trace stat across groups unsupported)",
+     "url": "https://langfuse.com/docs/metrics/features/custom-dashboards"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Thread view turn count; run counts per trace in custom chart",
+     "missing": "Steps-per-task average and outlier list not prebuilt",
+     "url": "https://docs.langchain.com/langsmith/threads"
+    },
+    "azure": {
+     "native": "partly",
+     "screen": "App Insights Agent runs/tool-call counts; trace spans",
+     "missing": "No steps-per-task distribution or outlier view built in; KQL on child spans",
+     "url": "https://learn.microsoft.com/azure/azure-monitor/app/agents-view"
+    },
+    "grafana": {
+     "native": "partly",
+     "screen": "gen_ai_client_tool_calls_per_operation; gen_ai.invoke_agent.inference_calls (experimental)",
+     "missing": "No average-steps-per-task panel or outlier list",
+     "url": "https://grafana.com/docs/grafana-cloud/observe-and-act/agent-observability/guides/dashboards/"
+    }
+   }
+  },
+  "E2": {
+   "ask": "Where did the agent loop, calling the same tool again and again?",
+   "verdict": "ADOPT+THIN",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "Agent graph aggregated mode shows cycles and counters per trace",
+     "missing": "No cross-trace loop detection or alerting",
+     "url": "https://langfuse.com/docs/observability/features/agent-graphs"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Trace tree + tool-call filter",
+     "missing": "No loop detection; repeated-call counting is custom",
+     "url": "https://docs.langchain.com/langsmith/filter-traces-in-application"
+    },
+    "azure": {
+     "native": "partly",
+     "screen": "Trace Replay trajectories to spot repeats; Foundry task-adherence/efficiency evaluators",
+     "missing": "No automatic loop detection; KQL counting repeated execute_tool per trace",
+     "url": "https://learn.microsoft.com/azure/foundry/observability/how-to/trace-agent-replay"
+    },
+    "grafana": {
+     "native": "no",
+     "screen": "None",
+     "missing": "Loop detection absent; TraceQL could count repeated tool spans but is custom",
+     "url": "https://www.dash0.com/knowledge/opentelemetry-genai-semantic-conventions-explained"
+    }
+   }
+  },
+  "E3": {
+   "ask": "How many runs hit the step or iteration limit?",
+   "verdict": "BUILD",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "Filter/alert on level or score if the app flags it",
+     "missing": "No native iteration-limit concept; app must emit signal",
+     "url": "https://langfuse.com/docs/metrics/features/custom-dashboards"
+    },
+    "langsmith": {
+     "native": "no",
+     "screen": "Filter by error text only",
+     "missing": "No step-limit notion; depends on error message or metadata",
+     "url": "https://docs.langchain.com/langsmith/filter-traces-in-application"
+    },
+    "azure": {
+     "native": "no",
+     "screen": "Only raw spans/status",
+     "missing": "No step-limit metric; max-iteration hit needs custom attribute and KQL",
+     "url": "https://learn.microsoft.com/azure/foundry/observability/how-to/trace-agent-setup"
+    },
+    "grafana": {
+     "native": "no",
+     "screen": "None",
+     "missing": "No step-limit signal in OTel GenAI conventions or dashboards",
+     "url": "https://www.dash0.com/knowledge/opentelemetry-genai-semantic-conventions-explained"
+    }
+   }
+  },
+  "E4": {
+   "ask": "Which conversations never finished, or were abandoned?",
+   "verdict": "BUILD",
+   "platforms": {
+    "langfuse": {
+     "native": "no",
+     "screen": "Sessions view shows turns",
+     "missing": "No finished/abandoned detection",
+     "url": "https://langfuse.com/docs/observability/features/sessions"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Threads tab; Insights categories",
+     "missing": "No abandoned/unfinished flag; needs custom evaluator or Insights attribute",
+     "url": "https://docs.langchain.com/langsmith/insights"
+    },
+    "azure": {
+     "native": "no",
+     "screen": "Conversations list in Foundry Traces; task-completion evaluator on samples",
+     "missing": "No abandoned/unfinished status or funnel; needs custom definition",
+     "url": "https://learn.microsoft.com/azure/foundry/observability/how-to/trace-agent-setup"
+    },
+    "grafana": {
+     "native": "no",
+     "screen": "None",
+     "missing": "No finished/abandoned concept; conversations list only",
+     "url": "https://grafana.com/blog/ai-observability-for-agents-in-grafana-cloud"
+    }
+   }
+  },
+  "E8": {
+   "ask": "How do multiple agents pass work between them, and where does the hand-off break?",
+   "verdict": "ADOPT+THIN",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "Agent graph and agent/tool observation types; trace tree",
+     "missing": "Hand-offs not documented; break detection manual",
+     "url": "https://langfuse.com/docs/observability/features/agent-graphs"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Trace tree with sub-agent runs; thread trajectory view",
+     "missing": "No dedicated hand-off failure view",
+     "url": "https://docs.langchain.com/langsmith/threads"
+    },
+    "azure": {
+     "native": "yes",
+     "screen": "Foundry Trace Replay Trajectories/Graph view; App Insights transaction details; multi-agent spans via gen_ai.agent.name",
+     "missing": "Break point still identified by reading trace, not auto-flagged",
+     "url": "https://learn.microsoft.com/azure/foundry/observability/how-to/trace-agent-replay"
+    },
+    "grafana": {
+     "native": "partly",
+     "screen": "Tempo trace view of invoke_agent/execute_tool spans; conversation explorer",
+     "missing": "No hand-off view or break detection; read by eye",
+     "url": "https://grafana.com/blog/ai-observability-for-agents-in-grafana-cloud"
+    }
+   }
+  },
+  "F1": {
+   "ask": "What share of tasks were resolved without a human?",
+   "verdict": "ADOPT+THIN",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "Boolean/categorical score rate dashboards and alerts",
+     "missing": "Outcome score must be emitted by app or evaluator; no built-in resolution metric",
+     "url": "https://langfuse.com/docs/evaluation/overview"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Feedback scores chart; online evaluators",
+     "missing": "Resolution must be supplied as feedback; no built-in resolved flag",
+     "url": "https://docs.langchain.com/langsmith/dashboards"
+    },
+    "azure": {
+     "native": "partly",
+     "screen": "Foundry continuous evaluation (task completion/adherence); Copilot Studio resolution/escalation rates only for Copilot Studio",
+     "missing": "No 'resolved without human' metric for custom/Foundry agents",
+     "url": "https://learn.microsoft.com/azure/foundry/observability/how-to/continuous-scheduled-evaluation"
+    },
+    "grafana": {
+     "native": "partly",
+     "screen": "Quality & evaluation: pass rate by evaluator",
+     "missing": "Human-intervention/resolution outcome not captured; you must define an evaluator or score",
+     "url": "https://grafana.com/docs/grafana-cloud/observe-and-act/agent-observability/guides/dashboards/"
+    }
+   }
+  },
+  "F2": {
+   "ask": "What's the user feedback trend (thumbs, ratings)?",
+   "verdict": "ADOPT",
+   "platforms": {
+    "langfuse": {
+     "native": "yes",
+     "screen": "User feedback scores; score analytics dashboards over time",
+     "missing": "",
+     "url": "https://langfuse.com/docs/evaluation/overview"
+    },
+    "langsmith": {
+     "native": "yes",
+     "screen": "Feedback Scores dashboard section; user feedback via SDK",
+     "missing": "Only top 5 feedback keys; thumbs UI is your app's",
+     "url": "https://docs.langchain.com/langsmith/dashboards"
+    },
+    "azure": {
+     "native": "partly",
+     "screen": "Foundry trace annotations/human evaluation; OTel user-feedback event attached to traces",
+     "missing": "No built-in thumbs/rating trend chart for custom apps (Copilot Studio has one)",
+     "url": "https://learn.microsoft.com/azure/foundry-classic/how-to/develop/trace-agents-sdk#attach-user-feedback-to-traces"
+    },
+    "grafana": {
+     "native": "partly",
+     "screen": "Conversation explorer shows ratings and annotations",
+     "missing": "Feedback-trend dashboard not documented",
+     "url": "https://grafana.com/blog/ai-observability-for-agents-in-grafana-cloud"
+    }
+   }
+  },
+  "F6": {
+   "ask": "How often does it refuse or say \"I can't help\"?",
+   "verdict": "ADOPT+THIN",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "LLM-as-a-judge evaluator on live traffic, score rate chart",
+     "missing": "No built-in refusal template documented; build evaluator prompt",
+     "url": "https://langfuse.com/docs/evaluation/overview"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Online LLM-as-judge evaluator + feedback chart",
+     "missing": "No prebuilt refusal evaluator; user writes judge prompt",
+     "url": "https://docs.langchain.com/langsmith/online-evaluations"
+    },
+    "azure": {
+     "native": "partly",
+     "screen": "Foundry evaluators (e.g. task adherence, custom LLM judge) via continuous evaluation",
+     "missing": "No built-in refusal-rate metric; custom evaluator needed",
+     "url": "https://learn.microsoft.com/azure/foundry/observability/how-to/continuous-scheduled-evaluation"
+    },
+    "grafana": {
+     "native": "partly",
+     "screen": "Custom heuristic/regex evaluator, pass rate trend",
+     "missing": "No built-in refusal detector; you configure the evaluator",
+     "url": "https://grafana.com/blog/ai-observability-for-agents-in-grafana-cloud"
+    }
+   }
+  },
+  "F7": {
+   "ask": "Which kinds of question does it handle worst?",
+   "verdict": "ADOPT+THIN",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "Topics (public beta) clustering Intent/Outcome/Issues; scores by tag/name",
+     "missing": "Beta; worst-by-category needs scores joined to topics",
+     "url": "https://langfuse.com/blog/2026-11-30-langfuse-november-update"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Insights Agent clustering + feedback filter",
+     "missing": "Worst-by-topic needs score attribute joined to clusters; Plus/Enterprise",
+     "url": "https://docs.langchain.com/langsmith/insights"
+    },
+    "azure": {
+     "native": "no",
+     "screen": "Evaluation results per sample; Foundry Insights tab",
+     "missing": "No topic clustering of weak queries built in; needs custom clustering",
+     "url": "https://learn.microsoft.com/azure/foundry/observability/how-to/continuous-scheduled-evaluation"
+    },
+    "grafana": {
+     "native": "partly",
+     "screen": "Needs attention + conversations with lowest pass rate",
+     "missing": "No topic/question-type grouping",
+     "url": "https://grafana.com/blog/ai-observability-for-agents-in-grafana-cloud"
+    }
+   }
+  },
+  "G1": {
+   "ask": "Which guardrails fired, how often, and of what type?",
+   "verdict": "ADOPT+THIN",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "GUARDRAIL observation type; AI Gateway guardrails log; count by name",
+     "missing": "Type of trigger only if instrumented; gateway guardrails only for gateway traffic",
+     "url": "https://langfuse.com/docs/observability/features/observation-types"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Feedback charts if guardrails log feedback; tag filters",
+     "missing": "No native guardrail event; must emit feedback/metadata",
+     "url": "https://docs.langchain.com/langsmith/filter-traces-in-application"
+    },
+    "azure": {
+     "native": "yes",
+     "screen": "Azure Monitor Content Safety metrics (Blocked Volume, Harmful Volume Detected, Safety System Event) + guardrail annotations",
+     "missing": "Per-agent breakdown limited; by deployment/category",
+     "url": "https://learn.microsoft.com/azure/foundry/openai/monitor-openai-reference"
+    },
+    "grafana": {
+     "native": "partly",
+     "screen": "Protect agents: guards and redaction (documented)",
+     "missing": "Per-guardrail fire-count/type dashboard not documented; details unknown",
+     "url": "https://grafana.com/docs/grafana-cloud/observe-and-act/agent-observability/"
+    }
+   }
+  },
+  "G2": {
+   "ask": "How many of those were false alarms that blocked real work?",
+   "verdict": "BUILD",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "Guardrail observations plus feedback scores",
+     "missing": "No false-alarm tracking out of the box; manual join",
+     "url": "https://langfuse.com/docs/observability/features/observation-types"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Feedback filter on guardrail flag plus user feedback",
+     "missing": "Needs custom labelling of false positives",
+     "url": "https://docs.langchain.com/langsmith/online-evaluations"
+    },
+    "azure": {
+     "native": "no",
+     "screen": "Guardrail annotations detected/filtered only",
+     "missing": "No false-positive labelling or review loop; needs human review and custom join",
+     "url": "https://learn.microsoft.com/azure/foundry/openai/concepts/content-filter-prompt-shields"
+    },
+    "grafana": {
+     "native": "no",
+     "screen": "None documented",
+     "missing": "No false-positive review linking guard blocks to feedback",
+     "url": "https://grafana.com/docs/grafana-cloud/observe-and-act/agent-observability/"
+    }
+   }
+  },
+  "G3": {
+   "ask": "Were there prompt-injection or jailbreak attempts? Did any get through?",
+   "verdict": "ADOPT+THIN",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "Gateway guardrail prompt-injection detection; LLM-judge evaluators; trace drill-in",
+     "missing": "Only gateway traffic natively; 'got through' needs evaluator",
+     "url": "https://langfuse.com/blog/2026-11-30-langfuse-november-update"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Online LLM-judge evaluator; filter by score",
+     "missing": "No prebuilt injection detector; user supplies judge",
+     "url": "https://docs.langchain.com/langsmith/online-evaluations"
+    },
+    "azure": {
+     "native": "yes",
+     "screen": "Guardrails Prompt Shields (user prompt/document attacks) metrics; red teaming agent jailbreak/XPIA scans; scheduled red team in Monitor tab",
+     "missing": "'Got through' is only known via red-team scans/evals, not all prod traffic",
+     "url": "https://learn.microsoft.com/azure/foundry/openai/concepts/content-filter-prompt-shields"
+    },
+    "grafana": {
+     "native": "partly",
+     "screen": "Online evaluators (LLM judge) on live traffic; conversation drill-in",
+     "missing": "No built-in injection detector; you write the evaluator",
+     "url": "https://grafana.com/blog/ai-observability-for-agents-in-grafana-cloud"
+    }
+   }
+  },
+  "G4": {
+   "ask": "Did personal data appear in prompts, tool outputs or replies?",
+   "verdict": "ADOPT+THIN",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "Gateway PII guardrails (block/redact/log); evaluators",
+     "missing": "Gateway only; no built-in PII scan of arbitrary traces/tool outputs",
+     "url": "https://langfuse.com/blog/2026-11-30-langfuse-november-update"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Online evaluator for PII; trace search",
+     "missing": "No PII detector template; LangSmith can anonymize/mask on ingest (unverified here)",
+     "url": "https://docs.langchain.com/langsmith/online-evaluations"
+    },
+    "azure": {
+     "native": "partly",
+     "screen": "Foundry sensitive data leakage evaluator (preview), PII guardrail control; Azure Language PII",
+     "missing": "PII in tool outputs/prompts across all traffic not a dashboard; sampled evaluation",
+     "url": "https://learn.microsoft.com/azure/foundry/concepts/evaluation-evaluators/risk-safety-evaluators"
+    },
+    "grafana": {
+     "native": "partly",
+     "screen": "Redaction in Protect agents; evaluators",
+     "missing": "No built-in PII detection panel documented; details unknown",
+     "url": "https://grafana.com/docs/grafana-cloud/observe-and-act/agent-observability/"
+    }
+   }
+  },
+  "G5": {
+   "ask": "Were risky actions (payments, deletes, emails) taken without approval?",
+   "verdict": "BUILD",
+   "platforms": {
+    "langfuse": {
+     "native": "no",
+     "screen": "Trace tree shows tool calls",
+     "missing": "No approval concept; requires custom logic/evaluator",
+     "url": "https://langfuse.com/docs/observability/features/observation-types"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Filter tool-call runs; interrupt/approval shown in trace",
+     "missing": "No approval-policy check; custom evaluator needed",
+     "url": "https://docs.langchain.com/langsmith/filter-traces-in-application"
+    },
+    "azure": {
+     "native": "partly",
+     "screen": "Red teaming High-risk/Irreversible actions taxonomy, prohibited actions evaluator; tool approval in Agent Service",
+     "missing": "No prod report of unapproved risky actions; single-turn test-time focus",
+     "url": "https://learn.microsoft.com/azure/foundry/concepts/ai-red-teaming-agent"
+    },
+    "grafana": {
+     "native": "no",
+     "screen": "None",
+     "missing": "No approval-event concept in OTel GenAI conventions",
+     "url": "https://www.dash0.com/knowledge/opentelemetry-genai-semantic-conventions-explained"
+    }
+   }
+  },
+  "G6": {
+   "ask": "Is any user or key showing unusual volume or behaviour?",
+   "verdict": "ADOPT+THIN",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "Users view and dashboard top userId by count/cost",
+     "missing": "No anomaly detection; alerts are fixed thresholds without group-by",
+     "url": "https://langfuse.com/docs/observability/features/users"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Group by user in dashboards",
+     "missing": "No anomaly detection; user ids must be set; volume alert is fixed threshold",
+     "url": "https://docs.langchain.com/langsmith/dashboards"
+    },
+    "azure": {
+     "native": "partly",
+     "screen": "Metric Potential Abusive User Count (Content Safety); App Insights per-user KQL/anomaly alerts",
+     "missing": "Needs user ids on spans; no built-in per-key anomaly view for agents",
+     "url": "https://learn.microsoft.com/azure/foundry/openai/monitor-openai-reference"
+    },
+    "grafana": {
+     "native": "partly",
+     "screen": "Breakdown by any Prometheus label (e.g. user/key if emitted); Grafana Alerting",
+     "missing": "No anomaly detection; user/key labels not default and risk high cardinality",
+     "url": "https://grafana.com/docs/grafana-cloud/observe-and-act/agent-observability/guides/dashboards/"
+    }
+   }
+  },
+  "H1": {
+   "ask": "Did the new release, prompt or model change speed, cost or quality?",
+   "verdict": "ADOPT+THIN",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "Dashboards by release/version/promptVersion with scores",
+     "missing": "Manual before/after; no automatic change-impact view",
+     "url": "https://langfuse.com/docs/metrics/features/metrics-api"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Dashboard group by metadata version; experiments",
+     "missing": "Release-vs-release deltas need version tagging; no automatic release marker",
+     "url": "https://docs.langchain.com/langsmith/dashboards"
+    },
+    "azure": {
+     "native": "partly",
+     "screen": "Foundry Monitor tab version filter + evaluation trends; evaluations in CI/CD",
+     "missing": "No automatic release-impact report across speed, cost and quality together",
+     "url": "https://learn.microsoft.com/azure/foundry/observability/how-to/how-to-monitor-agents-dashboard"
+    },
+    "grafana": {
+     "native": "yes",
+     "screen": "Agent versions: compare latency, errors, cost, quality scores; Experiments",
+     "missing": "",
+     "url": "https://grafana.com/docs/grafana-cloud/observe-and-act/agent-observability/"
+    }
+   }
+  },
+  "H2": {
+   "ask": "How does version A compare with version B, side by side?",
+   "verdict": "ADOPT",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "Experiments compare runs side by side; prompt version diff",
+     "missing": "Production A/B by version via dashboards only; prompt version metrics not documented in UI",
+     "url": "https://langfuse.com/docs/prompt-management/features/prompt-version-control"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Experiments comparison view (side-by-side, diff); prompt versions",
+     "missing": "Production traces by version not documented as compare view; dataset experiments only",
+     "url": "https://docs.langchain.com/langsmith/compare-experiment-results"
+    },
+    "azure": {
+     "native": "yes",
+     "screen": "Foundry agent version compare (config, chat output) and evaluation run comparison",
+     "missing": "Production-traffic side by side is manual via version filter",
+     "url": "https://learn.microsoft.com/azure/foundry/agents/concepts/development-lifecycle"
+    },
+    "grafana": {
+     "native": "yes",
+     "screen": "Agent versions comparison; Experiments (offline compare models, prompts, versions)",
+     "missing": "",
+     "url": "https://grafana.com/docs/grafana-cloud/observe-and-act/agent-observability/"
+    }
+   }
+  },
+  "H3": {
+   "ask": "Did the provider silently change the model version?",
+   "verdict": "ADOPT+THIN",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "providedModelName dimension; model definitions",
+     "missing": "Only the provided name is shown; silent provider-side change not detected (needs response model captured)",
+     "url": "https://langfuse.com/docs/observability/features/token-and-cost-tracking"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Group by ls_model_name metadata",
+     "missing": "Only if provider returns versioned model name; no silent-change alert",
+     "url": "https://docs.langchain.com/langsmith/cost-tracking"
+    },
+    "azure": {
+     "native": "partly",
+     "screen": "Azure Monitor metrics have ModelVersion dimension; span gen_ai.response.model",
+     "missing": "No alert for silent version change; Azure auto-update versions announced in deployment settings only",
+     "url": "https://learn.microsoft.com/azure/foundry/openai/monitor-openai-reference"
+    },
+    "grafana": {
+     "native": "partly",
+     "screen": "Break down by Model; gen_ai.response.model vs request.model attributes",
+     "missing": "No change alert; depends on instrumentation recording response.model",
+     "url": "https://opentelemetry.io/docs/specs/semconv/registry/attributes/gen-ai/index.md"
+    }
+   }
+  },
+  "I1": {
+   "ask": "How many users, sessions and requests, per day and per customer?",
+   "verdict": "ADOPT",
+   "platforms": {
+    "langfuse": {
+     "native": "yes",
+     "screen": "Users list, sessions, trace counts, dashboards per user/day",
+     "missing": "Per customer needs userId or tags (metadata not groupable)",
+     "url": "https://langfuse.com/docs/observability/features/users"
+    },
+    "langsmith": {
+     "native": "yes",
+     "screen": "Dashboard Traces count; group by user or metadata",
+     "missing": "Sessions via threads; per-customer needs metadata",
+     "url": "https://docs.langchain.com/langsmith/dashboards"
+    },
+    "azure": {
+     "native": "partly",
+     "screen": "Foundry Monitor/Fleet agent runs and sessions; App Insights users/sessions/Usage blades",
+     "missing": "Per-customer needs custom dimension; users/sessions only if ids emitted",
+     "url": "https://learn.microsoft.com/azure/foundry/control-plane/monitor-fleet"
+    },
+    "grafana": {
+     "native": "partly",
+     "screen": "Overview requests KPIs; breakdown by label",
+     "missing": "Distinct users/sessions need labels or conversation counts; per-customer needs your label",
+     "url": "https://grafana.com/docs/grafana-cloud/observe-and-act/agent-observability/guides/dashboards/"
+    }
+   }
+  },
+  "I2": {
+   "ask": "When are the peak hours?",
+   "verdict": "ADOPT",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "Time-series with hour/minute granularity (Metrics API)",
+     "missing": "UI dashboards show daily points; hour-of-day view via API",
+     "url": "https://langfuse.com/docs/metrics/features/metrics-api"
+    },
+    "langsmith": {
+     "native": "yes",
+     "screen": "Custom chart: run count over time (hourly)",
+     "missing": "",
+     "url": "https://docs.langchain.com/langsmith/dashboards"
+    },
+    "azure": {
+     "native": "yes",
+     "screen": "Foundry Operations/Monitor invocations over time; App Insights Usage and metrics charts",
+     "missing": "Hour-of-day heatmap needs workbook/KQL",
+     "url": "https://learn.microsoft.com/azure/foundry/control-plane/monitor-fleet"
+    },
+    "grafana": {
+     "native": "partly",
+     "screen": "Overview requests over time (time series)",
+     "missing": "No hour-of-day heatmap; build with a panel",
+     "url": "https://grafana.com/docs/grafana-cloud/observe-and-act/agent-observability/guides/dashboards/"
+    }
+   }
+  },
+  "I3": {
+   "ask": "What are people asking about most, and are there new topics?",
+   "verdict": "ADOPT",
+   "platforms": {
+    "langfuse": {
+     "native": "yes",
+     "screen": "Topics (public beta) with Intent clustering and live maps",
+     "missing": "Beta feature",
+     "url": "https://langfuse.com/blog/2026-11-30-langfuse-november-update"
+    },
+    "langsmith": {
+     "native": "yes",
+     "screen": "Insights Agent (topic categories, continuous)",
+     "missing": "Plus/Enterprise only; categories refresh manually",
+     "url": "https://docs.langchain.com/langsmith/insights"
+    },
+    "azure": {
+     "native": "no",
+     "screen": "Content visible in traces if captured",
+     "missing": "No topic analysis/clustering built in (Foundry Insights covers agent issues, not topics)",
+     "url": "https://learn.microsoft.com/azure/foundry/observability/how-to/trace-agent-setup"
+    },
+    "grafana": {
+     "native": "no",
+     "screen": "None",
+     "missing": "No topic clustering; content capture only for drill-in",
+     "url": "https://grafana.com/blog/ai-observability-for-agents-in-grafana-cloud"
+    }
+   }
+  },
+  "I4": {
+   "ask": "Which features or agents are barely used?",
+   "verdict": "ADOPT",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "Dashboard count by trace name/agent name",
+     "missing": "No explicit low-usage ranking",
+     "url": "https://langfuse.com/docs/metrics/features/custom-dashboards"
+    },
+    "langsmith": {
+     "native": "yes",
+     "screen": "Custom chart: count grouped by run name/tag/metadata",
+     "missing": "Top 20 groups cap",
+     "url": "https://docs.langchain.com/langsmith/dashboards"
+    },
+    "azure": {
+     "native": "yes",
+     "screen": "Foundry Operations 'Assets with invocations' table, Fleet top invocations",
+     "missing": "Features inside an agent need custom dimension",
+     "url": "https://learn.microsoft.com/azure/foundry/control-plane/monitor-operations"
+    },
+    "grafana": {
+     "native": "yes",
+     "screen": "Agents list with generation counts; Top agents and tools on Overview",
+     "missing": "",
+     "url": "https://grafana.com/docs/grafana-cloud/observe-and-act/agent-observability/guides/dashboards/"
+    }
+   }
+  },
+  "J1": {
+   "ask": "Which models and versions are in use, and in what share?",
+   "verdict": "ADOPT",
+   "platforms": {
+    "langfuse": {
+     "native": "yes",
+     "screen": "Dashboard model usage by providedModelName (count, tokens, cost)",
+     "missing": "",
+     "url": "https://langfuse.com/docs/metrics/features/metrics-api"
+    },
+    "langsmith": {
+     "native": "yes",
+     "screen": "Custom chart: count grouped by ls_model_name; donut",
+     "missing": "Needs ls_model_name metadata (auto for supported SDKs)",
+     "url": "https://docs.langchain.com/langsmith/cost-tracking"
+    },
+    "azure": {
+     "native": "yes",
+     "screen": "App Insights Models tile and token consumption by model; Foundry Operations models; Azure Monitor ModelName/ModelVersion split",
+     "missing": "Share-of-traffic percentage computed by eye or KQL",
+     "url": "https://learn.microsoft.com/azure/azure-monitor/app/agents-view"
+    },
+    "grafana": {
+     "native": "yes",
+     "screen": "Overview/Usage tabs: break down by Provider, Model, Agent",
+     "missing": "",
+     "url": "https://grafana.com/docs/grafana-cloud/observe-and-act/agent-observability/guides/dashboards/"
+    }
+   }
+  },
+  "J2": {
+   "ask": "How often did we fall back to a backup model?",
+   "verdict": "BUILD",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "Group by model name",
+     "missing": "Fallback must be recorded in model name/metadata; not detected natively",
+     "url": "https://langfuse.com/docs/metrics/features/metrics-api"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Group by model/run name; metadata flag",
+     "missing": "No native fallback event; log it as metadata/tag",
+     "url": "https://docs.langchain.com/langsmith/dashboards"
+    },
+    "azure": {
+     "native": "no",
+     "screen": "APIM AI gateway / Foundry model router telemetry if used",
+     "missing": "No fallback-rate metric out of box; needs gateway logging or custom span attribute",
+     "url": "https://learn.microsoft.com/azure/foundry/openai/monitor-openai-reference"
+    },
+    "grafana": {
+     "native": "no",
+     "screen": "None documented",
+     "missing": "No fallback signal in OTel GenAI conventions",
+     "url": "https://www.dash0.com/knowledge/opentelemetry-genai-semantic-conventions-explained"
+    }
+   }
+  },
+  "J3": {
+   "ask": "How often are we close to the context limit, or cutting input?",
+   "verdict": "ADOPT+THIN",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "inputTokens measures",
+     "missing": "No context-limit awareness or truncation flag",
+     "url": "https://langfuse.com/docs/metrics/features/metrics-api"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Token metrics per run; filter",
+     "missing": "No context-window percent metric or truncation flag",
+     "url": "https://docs.langchain.com/langsmith/dashboards"
+    },
+    "azure": {
+     "native": "partly",
+     "screen": "Token metrics per call; OTel gen_ai.usage tokens",
+     "missing": "No context-window proximity or truncation metric; KQL against model limit",
+     "url": "https://learn.microsoft.com/azure/azure-monitor/app/agents-view"
+    },
+    "grafana": {
+     "native": "no",
+     "screen": "None documented",
+     "missing": "Input tokens exist but no context-window limit metric or truncation flag",
+     "url": "https://www.dash0.com/knowledge/opentelemetry-genai-semantic-conventions-explained"
+    }
+   }
+  },
+  "J4": {
+   "ask": "Why are responses stopping: length, content filter, or normal stop?",
+   "verdict": "ADOPT+THIN",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "Observation metadata/output",
+     "missing": "No documented first-class finish_reason dimension",
+     "url": "https://langfuse.com/docs/metrics/features/metrics-api"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Raw finish_reason in LLM run output; filter by key",
+     "missing": "No prebuilt finish-reason chart; grouping on output key unverified",
+     "url": "https://docs.langchain.com/langsmith/filter-traces-in-application"
+    },
+    "azure": {
+     "native": "partly",
+     "screen": "OTel gen_ai.response.finish_reasons on spans; content filter annotations/metrics",
+     "missing": "No built-in finish-reason breakdown chart; KQL",
+     "url": "https://learn.microsoft.com/azure/foundry/openai/monitor-openai-reference"
+    },
+    "grafana": {
+     "native": "partly",
+     "screen": "gen_ai.response.finish_reasons span attribute, TraceQL",
+     "missing": "No finish-reason panel documented; not a metric label",
+     "url": "https://opentelemetry.io/docs/specs/semconv/registry/attributes/gen-ai/index.md"
+    }
+   }
+  },
+  "K1": {
+   "ask": "What share of traces is missing, dropped or sampled out?",
+   "verdict": "BUILD",
+   "platforms": {
+    "langfuse": {
+     "native": "no",
+     "screen": "Client-side sampling only",
+     "missing": "Server never sees dropped/sampled-out traces; no ingestion health view",
+     "url": "https://langfuse.com/docs/observability/features/sampling"
+    },
+    "langsmith": {
+     "native": "no",
+     "screen": "Not provided",
+     "missing": "No dropped/sampled-out trace accounting; monthly trace limits only shown",
+     "url": "https://docs.langchain.com/langsmith/changelog"
+    },
+    "azure": {
+     "native": "partly",
+     "screen": "App Insights Live metrics, ingestion sampling settings, Usage and estimated costs; SDK sampling config",
+     "missing": "No agent-specific dropped-trace share; unknown if exposed in Agents view",
+     "url": "https://learn.microsoft.com/azure/azure-monitor/app/sampling-classic-api"
+    },
+    "grafana": {
+     "native": "partly",
+     "screen": "Tempo/Alloy/Collector self-metrics for dropped/refused spans",
+     "missing": "Not in agent dashboards; sampled-out share needs your setup",
+     "url": "https://grafana.com/docs/grafana-cloud/monitor-applications/ai-observability/setup/"
+    }
+   }
+  },
+  "K2": {
+   "ask": "Which agents send traces without content, session ids or user ids?",
+   "verdict": "BUILD",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "Filter observations by empty userId/sessionId/input",
+     "missing": "No coverage report per agent",
+     "url": "https://langfuse.com/docs/metrics/features/metrics-api"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Filter: no thread_id/user metadata; threads tab",
+     "missing": "No missing-field report; use negated metadata filter manually",
+     "url": "https://docs.langchain.com/langsmith/filter-traces-in-application"
+    },
+    "azure": {
+     "native": "no",
+     "screen": "Agents view requires gen_ai.agent.name/id; missing agents simply absent",
+     "missing": "No data-quality report of missing content/session/user ids; custom KQL",
+     "url": "https://learn.microsoft.com/azure/app-service/tutorial-ai-agent-monitoring-dotnet"
+    },
+    "grafana": {
+     "native": "no",
+     "screen": "None",
+     "missing": "No data-quality or attribute-coverage dashboard",
+     "url": "https://grafana.com/docs/grafana-cloud/observe-and-act/agent-observability/guides/dashboards/"
+    }
+   }
+  },
+  "K4": {
+   "ask": "Are spans from the same request linked end to end?",
+   "verdict": "ADOPT+THIN",
+   "platforms": {
+    "langfuse": {
+     "native": "unknown",
+     "screen": "Trace tree",
+     "missing": "No doc found for orphan/unlinked span check",
+     "url": "https://langfuse.com/docs/observability/features/agent-graphs"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Trace tree and OpenTelemetry context propagation",
+     "missing": "No orphan-span detector; thread runs missing id are excluded silently",
+     "url": "https://docs.langchain.com/langsmith/threads"
+    },
+    "azure": {
+     "native": "partly",
+     "screen": "App Insights transaction details/Application Map show linked operation_Id spans; Foundry trace tree",
+     "missing": "No orphan-span or broken-link check; KQL on operation_ParentId",
+     "url": "https://learn.microsoft.com/azure/azure-monitor/app/agents-view"
+    },
+    "grafana": {
+     "native": "partly",
+     "screen": "Tempo trace view; TraceQL for orphan spans",
+     "missing": "No built-in linkage check; custom query",
+     "url": "https://www.dash0.com/knowledge/opentelemetry-genai-semantic-conventions-explained"
+    }
+   }
+  },
+  "L1": {
+   "ask": "A customer complained: show me exactly what happened in their session.",
+   "verdict": "ADOPT",
+   "platforms": {
+    "langfuse": {
+     "native": "yes",
+     "screen": "Sessions view and trace detail with full input/output; filter by user/session",
+     "missing": "",
+     "url": "https://langfuse.com/docs/observability/features/sessions"
+    },
+    "langsmith": {
+     "native": "yes",
+     "screen": "Threads tab trajectory view; trace tree with inputs/outputs",
+     "missing": "",
+     "url": "https://docs.langchain.com/langsmith/threads"
+    },
+    "azure": {
+     "native": "yes",
+     "screen": "Foundry Traces with Conversation ID and Trace Replay User view; App Insights end-to-end transaction",
+     "missing": "Content visible only if content recording enabled; lookup by customer needs user/session id",
+     "url": "https://learn.microsoft.com/azure/foundry/observability/how-to/trace-agent-replay"
+    },
+    "grafana": {
+     "native": "yes",
+     "screen": "Conversation explorer: full thread, tool calls, traces, tokens, cost, scores",
+     "missing": "",
+     "url": "https://grafana.com/blog/ai-observability-for-agents-in-grafana-cloud"
+    }
+   }
+  },
+  "L2": {
+   "ask": "Find other conversations that failed the same way.",
+   "verdict": "ADOPT+THIN",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "Observation filters (level, statusMessage); Topics Issues clustering",
+     "missing": "No similar-failure search",
+     "url": "https://langfuse.com/blog/2026-11-30-langfuse-november-update"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Saved filters; Insights clustering",
+     "missing": "No find-similar-failure button; filter by error/feedback",
+     "url": "https://docs.langchain.com/langsmith/insights"
+    },
+    "azure": {
+     "native": "partly",
+     "screen": "App Insights search/KQL by error.type and span; Foundry trace filters",
+     "missing": "No find-similar-failure feature; Foundry Insights groups issues (not verified for all agents)",
+     "url": "https://learn.microsoft.com/azure/azure-monitor/app/agents-view"
+    },
+    "grafana": {
+     "native": "partly",
+     "screen": "Conversation search/filters (model, provider, labels); TraceQL on error.type",
+     "missing": "No find-similar-failure feature",
+     "url": "https://grafana.com/blog/ai-observability-for-agents-in-grafana-cloud"
+    }
+   }
+  },
+  "L3": {
+   "ask": "What changed in the hour before the incident started?",
+   "verdict": "ADOPT+THIN",
+   "platforms": {
+    "langfuse": {
+     "native": "partly",
+     "screen": "Filter by release/version/promptVersion; prompt version history/diff",
+     "missing": "No unified change timeline",
+     "url": "https://langfuse.com/docs/prompt-management/features/prompt-version-control"
+    },
+    "langsmith": {
+     "native": "partly",
+     "screen": "Dashboard time range; filters; Slack alerts",
+     "missing": "No change timeline or deploy events; prompt version history separate",
+     "url": "https://docs.langchain.com/langsmith/dashboards"
+    },
+    "azure": {
+     "native": "partly",
+     "screen": "Azure Activity Log, agent version history, Resource Health; Monitor tab time range",
+     "missing": "No unified change timeline correlated to incident; manual",
+     "url": "https://learn.microsoft.com/azure/foundry/agents/concepts/development-lifecycle"
+    },
+    "grafana": {
+     "native": "partly",
+     "screen": "Needs attention (sudden changes), agent versions, Grafana Alerting history",
+     "missing": "No change timeline of deploy/prompt/model events",
+     "url": "https://grafana.com/docs/grafana-cloud/observe-and-act/agent-observability/guides/dashboards/"
+    }
+   }
+  }
+ }
+}
