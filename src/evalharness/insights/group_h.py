@@ -147,7 +147,7 @@ def _impact_kql(vocab: Vocabulary) -> str:
             " | summarize turns = count(), seconds = avg(seconds),"
             " all_tokens = sum(coalesce(trace_tokens, 0.0)) by agent, version"
             " | extend tokens = all_tokens / turns;",
-            "let latest = turn_rows | where conversation != ''"
+            "let last_turn = turn_rows | where conversation != ''"
             " | summarize arg_max(TimeGenerated, agent, version) by conversation;",
             f"let quality = AppTraces | where TimeGenerated {when}"
             " | where isnotempty(Properties['gen_ai.evaluation.name'])"
@@ -155,7 +155,7 @@ def _impact_kql(vocab: Vocabulary) -> str:
             f" | extend conversation = tostring(Properties[{kql_json(SESSION)}]),"
             " label = tostring(Properties['gen_ai.evaluation.score.label'])"
             " | where label in ('pass', 'fail')"
-            " | join kind=inner latest on conversation"
+            " | join kind=inner last_turn on conversation"
             " | summarize judged = count(), fails = countif(label == 'fail') by agent, version;",
             "let per = speed | join kind=inner releases on agent, version"
             " | join kind=leftouter quality on agent, version"

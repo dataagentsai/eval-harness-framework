@@ -114,9 +114,9 @@ def _missing_kql(vocab: Vocabulary) -> str:
             "| summarize lo = min(turn_index), hi = max(turn_index), got = dcount(turn_index, 4)"
             " by agent, conversation",
             "| summarize expected = sum(hi - lo + 1), arrived = sum(got) by agent",
-            "| extend missing = todouble(expected - arrived) / expected",
-            f"| where expected >= {MIN_EXPECTED} and missing > {MISSING_SHARE:g}",
-            "| project agent, expected, arrived, missing",
+            "| extend gap = todouble(expected - arrived) / expected",
+            f"| where expected >= {MIN_EXPECTED} and gap > {MISSING_SHARE:g}",
+            "| project agent, expected, arrived, share_missing = gap",
         ]
     )
 

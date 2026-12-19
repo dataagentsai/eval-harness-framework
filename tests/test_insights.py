@@ -98,3 +98,9 @@ def test_every_alert_in_the_arm_template_is_one_insight() -> None:
 
     names = [r["tags"]["evalharness-insight"] for r in azure.alert_rules(INSIGHTS)["resources"]]
     assert names == [i.id for i in INSIGHTS if i.alerts]
+
+
+def test_a_partly_answered_question_is_one_an_insight_covers() -> None:
+    covered = {q for i in INSIGHTS for q in i.questions}
+    assert set(registry.PARTIAL) <= covered
+    assert all(registry.PARTIAL.values())
