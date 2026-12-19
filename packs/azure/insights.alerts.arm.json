@@ -1,0 +1,153 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "workspaceResourceId": {
+      "type": "string"
+    },
+    "actionGroupId": {
+      "type": "string"
+    },
+    "prefix": {
+      "type": "string",
+      "defaultValue": "evalharness-insight-"
+    }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Insights/scheduledQueryRules",
+      "apiVersion": "2023-03-15-preview",
+      "name": "[concat(parameters('prefix'), 'turns_failing_vs_normal')]",
+      "location": "[resourceGroup().location]",
+      "tags": {
+        "evalharness-insight": "turns_failing_vs_normal",
+        "evalharness-questions": "A1"
+      },
+      "properties": {
+        "displayName": "Turns are failing more than they normally do",
+        "description": "An agent's error rate over the last 15 minutes is more than 3 times its rate over the day before, and above 2%. First: Open the failed turns for that agent; check the model and tool error rates.",
+        "severity": 1,
+        "enabled": true,
+        "evaluationFrequency": "PT5M",
+        "windowSize": "PT1455M",
+        "scopes": [
+          "[parameters('workspaceResourceId')]"
+        ],
+        "criteria": {
+          "allOf": [
+            {
+              "query": "let rows = (union AppRequests, AppDependencies | where TimeGenerated > ago(1455m) | extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"invoke_agent\", \"turn\", \"\") | where step != \"\" | extend agent = tostring(Properties[\"gen_ai.agent.name\"]), failed = Success == false);\nlet now_ = rows | where TimeGenerated > ago(15m) | summarize turns = count(), rate = todouble(countif(failed)) / count() by agent;\nlet normal = rows | where TimeGenerated <= ago(15m) | summarize base = todouble(countif(failed)) / count() by agent;\nnow_\n| join kind=leftouter normal on agent\n| extend base = coalesce(base, 0.0)\n| where turns >= 20 and rate > 0.02 and rate > 3 * base\n| project agent, turns, rate, base",
+              "timeAggregation": "Count",
+              "operator": "GreaterThan",
+              "threshold": 0,
+              "failingPeriods": {
+                "numberOfEvaluationPeriods": 1,
+                "minFailingPeriodsToAlert": 1
+              }
+            }
+          ]
+        },
+        "autoMitigate": true,
+        "actions": {
+          "actionGroups": [
+            "[parameters('actionGroupId')]"
+          ],
+          "customProperties": {
+            "first_step": "Open the failed turns for that agent; check the model and tool error rates.",
+            "source": "evalharness"
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/scheduledQueryRules",
+      "apiVersion": "2023-03-15-preview",
+      "name": "[concat(parameters('prefix'), 'release_failing')]",
+      "location": "[resourceGroup().location]",
+      "tags": {
+        "evalharness-insight": "release_failing",
+        "evalharness-questions": "A5"
+      },
+      "properties": {
+        "displayName": "A new release is failing right after it appeared",
+        "description": "A version of an agent that was not running the day before is failing more than 3 times as often as the agent did before, within an hour of appearing. First: Compare the new version's failures with the last release; consider a rollback.",
+        "severity": 1,
+        "enabled": true,
+        "evaluationFrequency": "PT5M",
+        "windowSize": "PT25H",
+        "scopes": [
+          "[parameters('workspaceResourceId')]"
+        ],
+        "criteria": {
+          "allOf": [
+            {
+              "query": "let rows = (union AppRequests, AppDependencies | where TimeGenerated > ago(1500m) | extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"invoke_agent\", \"turn\", \"\") | where step != \"\" | extend agent = tostring(Properties[\"gen_ai.agent.name\"]), version = tostring(Properties[\"gen_ai.agent.version\"]), failed = Success == false);\nlet prior = rows | where TimeGenerated <= ago(60m);\nlet normal = prior | summarize base = todouble(countif(failed)) / count() by agent;\nlet known = prior | distinct agent, version;\nrows | where TimeGenerated > ago(60m)\n| join kind=leftanti known on agent, version\n| join kind=inner normal on agent\n| summarize turns = count(), rate = todouble(countif(failed)) / count() by agent, version, base\n| where turns >= 20 and rate > 0.02 and rate > 3 * base\n| project agent, version, turns, rate, base",
+              "timeAggregation": "Count",
+              "operator": "GreaterThan",
+              "threshold": 0,
+              "failingPeriods": {
+                "numberOfEvaluationPeriods": 1,
+                "minFailingPeriodsToAlert": 1
+              }
+            }
+          ]
+        },
+        "autoMitigate": true,
+        "actions": {
+          "actionGroups": [
+            "[parameters('actionGroupId')]"
+          ],
+          "customProperties": {
+            "first_step": "Compare the new version's failures with the last release; consider a rollback.",
+            "source": "evalharness"
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Insights/scheduledQueryRules",
+      "apiVersion": "2023-03-15-preview",
+      "name": "[concat(parameters('prefix'), 'model_version_changed')]",
+      "location": "[resourceGroup().location]",
+      "tags": {
+        "evalharness-insight": "model_version_changed",
+        "evalharness-questions": "H3"
+      },
+      "properties": {
+        "displayName": "The model that answers a request is not the one that answered before",
+        "description": "A model deployment answered with a model version it had not answered with in the previous two days. First: Check the provider's notices; re-run the quality checks on the new version.",
+        "severity": 3,
+        "enabled": true,
+        "evaluationFrequency": "PT15M",
+        "windowSize": "PT48H",
+        "scopes": [
+          "[parameters('workspaceResourceId')]"
+        ],
+        "criteria": {
+          "allOf": [
+            {
+              "query": "let rows = (union AppRequests, AppDependencies | where TimeGenerated > ago(2880m) | extend step = case(tostring(Properties[\"gen_ai.operation.name\"]) == \"chat\", \"model\", \"\") | where step != \"\" | extend agent = tostring(Properties[\"gen_ai.agent.name\"]), asked = tostring(Properties[\"gen_ai.request.model\"]), answered = tostring(Properties[\"gen_ai.response.model\"]), failed = Success == false | where answered != '');\nlet known = rows | where TimeGenerated <= ago(60m) | distinct agent, asked, answered;\nlet seen = known | distinct agent, asked;\nrows | where TimeGenerated > ago(60m) | distinct agent, asked, answered\n| join kind=leftanti known on agent, asked, answered\n| join kind=inner seen on agent, asked\n| project agent, asked, answered",
+              "timeAggregation": "Count",
+              "operator": "GreaterThan",
+              "threshold": 0,
+              "failingPeriods": {
+                "numberOfEvaluationPeriods": 1,
+                "minFailingPeriodsToAlert": 1
+              }
+            }
+          ]
+        },
+        "autoMitigate": true,
+        "actions": {
+          "actionGroups": [
+            "[parameters('actionGroupId')]"
+          ],
+          "customProperties": {
+            "first_step": "Check the provider's notices; re-run the quality checks on the new version.",
+            "source": "evalharness"
+          }
+        }
+      }
+    }
+  ]
+}

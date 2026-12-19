@@ -127,6 +127,10 @@ class Vocabulary:
     model: str = "gen_ai.request.model"
     tool: str = "gen_ai.tool.name"
     conversation: str = "gen_ai.conversation.id"
+    version: str = "gen_ai.agent.version"
+    """The release of the agent: what changes when it is deployed."""
+    response_model: str = "gen_ai.response.model"
+    """The model the provider says answered, which can differ from the one asked for."""
 
 
 GENAI = Vocabulary(
@@ -150,6 +154,7 @@ HARNESS = Vocabulary(
     },
     agent=SERVICE,
     conversation="session.id",
+    version="service.version",
 )
 VOCABULARIES = {v.name: v for v in (GENAI, HARNESS)}
 
@@ -342,7 +347,7 @@ def _s(text: str) -> str:
     return json.dumps(text)
 
 
-KQL_COLUMNS = {SERVICE: "AppRoleName", "session.id": "SessionId"}
+KQL_COLUMNS = {SERVICE: "AppRoleName", "session.id": "SessionId", "service.version": "AppVersion"}
 """Attributes App Insights keeps in a column of their own instead of in
 `Properties` (seen on the live workspace: every turn had `SessionId`, none had
 a `session.id` property)."""
