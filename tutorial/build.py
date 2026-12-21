@@ -46,13 +46,56 @@ table.res td:first-child{white-space:nowrap;width:1%}
 /* status colours on the whole-chain drawing */
 .bxg{stroke:var(--ink);stroke-width:2}.pf-bxg{fill:#C5E8B5}
 .sb,.sg,.sy,.sn{stroke:#222;stroke-width:1.5}.sb{fill:#D3E6F7}.sg{fill:#C5E8B5}.sy{fill:#FFE59A}.sn{fill:#fff;stroke-dasharray:3 2}
+/* one look for the left panel: group labels in small caps, top pages a size up, nothing wavy */
+.side h4{margin:18px 0 4px;font-weight:400}
+.side ul.tops>li>a{font-size:18px}
+.side li a.path{text-decoration:none;background:var(--soft)}
 /* a big drawing gets a wider page; the text keeps its reading width */
 .wrap:has(figure.big){max-width:1340px}
 """
 
-TABS = [("index", "Start"), ("arch", "Architecture"), ("session", "Sessions"), ("patterns", "Five patterns"),
-        ("yaml", "Writing rules"), ("traces", "From traces"), ("catalog", "Catalog"),
-        ("requirements", "Requirements"), ("design", "Design"), ("review", "Your review")]
+# The left panel and the tabs share one map: group label -> top-level pages, in reading order.
+GROUPS = [
+    ("Start", ["index"]),
+    ("How it works", ["arch"]),
+    ("Getting data in", ["session", "traces"]),
+    ("Writing checks", ["patterns", "yaml"]),
+    ("What to check", ["catalog", "requirements"]),
+    ("Seeing results", ["arch-outputs"]),
+    ("Decisions", ["design", "review"]),
+]
+# Pages that live somewhere other than where their module registered them: id -> (parent, short name).
+MOVES = {
+    "arch-costs": ("catalog", "Cost rules"),
+    "arch-outputs": (None, "Results and dashboards"),
+    "arch-metrics": ("arch-outputs", "One question, three languages"),
+    "trace-verdicts": ("arch-outputs", "Verdicts into App Insights"),
+    "trace-report": ("arch-outputs", "Weekly report"),
+    "cat-ops": ("arch-outputs", "Ops questions"),
+    "cat-azure": ("arch-outputs", "Dashboards on Azure"),
+}
+# Reading order of the children of each page.
+ORDER = {
+    "index": ["why", "picture"],
+    "arch": ["arch-modes", "arch-integrations", "arch-engine", "chain", "arch-stores", "arch-decide", "arch-hooks", "arch-governance"],
+    "session": ["session-shape", "from-messages"],
+    "traces": ["trace-rebuild", "trace-gaps", "trace-real"],
+    "catalog": ["cat-any", "cat-kind", "cat-domain", "arch-costs"],
+    "arch-outputs": ["arch-metrics", "cat-ops", "cat-azure", "trace-verdicts", "trace-report"],
+}
+
+
+def restructure():
+    for pid, (parent, short) in MOVES.items():
+        PAGES[pid].update(parent=parent, short=short)
+    for kids in ORDER.values():
+        for i, k in enumerate(kids):
+            PAGES[k]["order"] = i
+    for i, p in enumerate(p for _, ids in GROUPS for p in ids):
+        PAGES[p]["order"] = i - 100
+
+
+TABS = [(ids[0], label) for label, ids in GROUPS]
 
 
 def children(pid):
@@ -95,18 +138,18 @@ def nav_tree(cur, pid=None):
 
 def side(cur):
     out = []
-    for top in children(None):
-        out.append(f'<h4>{top["short"]}</h4>')
-        out.append(f'<ul><li><a class="{"on" if top["id"] == cur else ""}" href="{href(top["id"])}">'
-                   f'{"Overview" if children(top["id"]) else top["short"]}</a></li></ul>')
-        out.append(nav_tree(cur, top["id"]))
+    for label, ids in GROUPS:
+        out.append(f'<h4>{label}</h4><ul class="tops">')
+        for pid in ids:
+            on = "on" if pid == cur else ("path" if pid in ancestors(cur) else "")
+            out.append(f'<li><a class="{on}" href="{href(pid)}">{PAGES[pid]["short"]}</a>{nav_tree(cur, pid)}</li>')
+        out.append("</ul>")
     return "".join(out)
 
 
 def tabs(cur):
-    chain = ancestors(cur)
-    ids = [t for t, _ in TABS]
-    hit = next((a for a in reversed(chain) if a in ids), None)
+    top = ancestors(cur)[0]
+    hit = next((ids[0] for _, ids in GROUPS if top in ids), None)
     return "".join(f'<a class="{"on" if t == hit else ""}" href="{href(t)}">{n}</a>' for t, n in TABS)
 
 
@@ -155,6 +198,7 @@ def main():
     # Importing a pages module registers its pages; this list is the reading order.
     for name in SECTIONS:
         importlib.import_module(name)
+    restructure()
 
     OUT.mkdir(parents=True, exist_ok=True)
     for old in OUT.glob("*.html"):
