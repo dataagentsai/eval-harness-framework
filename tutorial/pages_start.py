@@ -1,7 +1,19 @@
 """Start: what the framework is, why it exists, the whole picture."""
 
 from kit import arrow, box, fig, note, num, table, text
-from reg import link, page, review, status
+from reg import GROUPS, GROUP_BLURB, PAGES, href, link, page, review, status
+
+
+def _card(pid, title, blurb):
+    return f'<a href="{href(pid)}"><b>{title}</b><span>{blurb}</span></a>'
+
+
+def _parts():
+    out = []
+    for label, ids in GROUPS[1:]:
+        kids = sum(1 for p in PAGES.values() if p["parent"] in ids) + len(ids)
+        out.append(_card(ids[0], label, f"{GROUP_BLURB[label]} <i>{kids} pages.</i>"))
+    return "".join(out)
 
 
 @page("index", "Checking what an AI agent did", None,
@@ -27,7 +39,18 @@ reads what the agent did and checks it against the rules you wrote down.</p>
 </div>
 {fig(1040, 230, pic, "The whole idea in one picture",
      "The agent already records what it does (traces). We read those, rebuild each conversation, run your checks, and write the verdicts back where your team already looks.")}
-{note("How to use this tutorial", "<p>Read the tabs left to right. Each section teaches first and then shows the code. Pages that need your opinion end in a yellow “Your review” box. The " + link("review", "Your review") + " tab collects every question in one place.</p>")}
+<h2>Where do you want to start?</h2>
+<div class="inside">
+{_card("why", "I want the big idea", "Three sizes of mistake, and which check catches each.")}
+{_card("trace-real", "I want to see it on a real agent", "Checks run on real FNOL traces, with the verdicts.")}
+{_card("cat-all", "I want the list of every check", "One filterable table: what exists, what's built, what isn't.")}
+{_card("yaml", "I want to write a rule", "The five rule shapes, written in YAML.")}
+</div>
+<h2>The tutorial in six parts</h2>
+<p class="deeper">The left panel follows the same order. Read top to bottom, or jump to the part you need.</p>
+<div class="inside">
+{_parts()}
+</div>
 <h2>Where things stand</h2>
 {table(["Part", "What it does", "State"], [
     ["Sessions", "One conversation as an ordered list of steps", status(True)],

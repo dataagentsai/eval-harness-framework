@@ -144,3 +144,70 @@ rules (theirs).</p></div>
 {note("What's missing", "<p>Two businesses so far, both customer support. A library of common rules per industry (banking, insurance, retail, healthcare) would come from real specs, one at a time, not from guesses. That's the lesson from FNOL: rules guessed without the spec were wrong everywhere.</p>")}
 <p class="deeper">Which requirement each rule tests, and which requirements nothing tests yet: {link("requirements", "Requirements")}.</p>
 """
+
+
+# One row per eval, from every source above, in one filterable table.
+_GRAIN = {"inline": "Inline, before the call goes out", "trace": "Online, per conversation", "many": "Rule runner, over many calls",
+          "extra": "Rule runner, plus billing / deploy data"}
+_COST_GRAIN = {**{n: "inline" for n in (16, 7, 25, 13, 11, 22, 35)},
+               **{n: "trace" for n in (15, 14, 27, 9, 28, 30, 10, 17, 33)},
+               **{n: "many" for n in (1, 2, 26, 3, 4, 32, 12, 29, 5, 6, 21, 24, 8, 19, 23, 31)},
+               **{n: "extra" for n in (18, 36, 34)}}
+
+
+def all_evals():
+    covered = sources.checked_by()
+    rows = []   # (id, name, layer, group, runs, status, note)
+    for o in sources.obligations():
+        kinds = covered.get(o["id"])
+        speeds = sorted({c["speed"] for c in sources.checks() if c["kind"] in (kinds or [])})
+        layer = "Any agent" if o["core"] else "By kind of agent"
+        rows.append((o["id"], o["title"], layer, "Obligation · " + o["dimension"].capitalize() + ("" if o["core"] else " · " + ", ".join(o["archetypes"])),
+                     ", ".join(speeds) or "—", "Partly built" if kinds else "Not built", ("checked by " + ", ".join(kinds)) if kinds else o["level"]))
+    for c in sources.cost_rules():
+        grain = _GRAIN[_COST_GRAIN.get(int(c["id"][4:]), "many")]
+        rows.append((c["id"], c["title"], "Any agent", "Cost rule", grain,
+                     "Built elsewhere" if c["built"] else "Not built", "in llm-cost-explainer" if c["built"] else ""))
+    for s in sources.detection_patterns():
+        rows.append((s["id"], s["name"], "Any agent", "Warning sign · " + s["domain"], "—", "Not built", "caught by " + (", ".join(s["caught_by"]) or "—")))
+    for c in sources.checks():
+        rows.append((c["kind"], f"Check from {c['provider']}", "Any agent", "Provider check", c["speed"], "Built", ""))
+    for agent in sources.AGENTS:
+        rules, _ = sources.agent_trace(agent)
+        for r in rules:
+            rows.append((r["name"], r["description"] or r["name"], "One business", f"{agent['name']} · {r['kind']}", "per conversation", "Built",
+                         "tests " + ", ".join(r["requirements"]) if r["requirements"] else ""))
+    return rows
+
+
+@page("cat-all", "Every check in one table", "catalog",
+      "All checks from every source, one row each: what it is, which layer, where it runs, built or not. Filter and search.", short="All checks, one table")
+def cat_all():
+    rows = all_evals()
+    layers = sorted({r[2] for r in rows})
+    groups = sorted({r[3].split(" · ")[0] for r in rows})
+    statuses = ["Built", "Built elsewhere", "Partly built", "Not built"]
+    opts = lambda xs: "".join(f'<option value="{escape(x)}">{escape(x)}</option>' for x in xs)
+    body = "".join(
+        f'<tr data-l="{escape(r[2])}" data-g="{escape(r[3].split(" · ")[0])}" data-s="{r[5]}"><td><code>{escape(r[0])}</code></td><td>{escape(r[1])}</td>'
+        f'<td>{escape(r[2])}</td><td>{escape(r[3])}</td><td>{escape(r[4])}</td><td>{status(r[5].startswith("Built"), "" ) if r[5] == "Built" else escape(r[5])}</td><td>{escape(r[6])}</td></tr>'
+        for r in rows)
+    counts = {s: sum(1 for r in rows if r[5] == s) for s in statuses}
+    return f"""
+<div class="text"><p>This is the whole list in one place: <b>{len(rows)} checks</b>. It's read from the same
+sources as the other Catalog pages when the tutorial is built, so it can't drift from them.
+Use the filters to see one layer, one kind of check, or only what isn't built yet.</p></div>
+{table(["Status", "Checks"], [[s, counts[s]] for s in statuses])}
+<div class="filters">
+<label>Layer <select id="fl"><option value="">All</option>{opts(layers)}</select></label>
+<label>Kind <select id="fg"><option value="">All</option>{opts(groups)}</select></label>
+<label>Status <select id="fs"><option value="">All</option>{opts(statuses)}</select></label>
+<label>Search <input id="fq" type="search" placeholder="id or words"></label>
+<span id="fc"></span></div>
+<div class="tw"><table id="evals"><thead><tr><th>Id</th><th>What it checks</th><th>Layer</th><th>Kind</th><th>Where it runs</th><th>Status</th><th>Note</th></tr></thead><tbody>{body}</tbody></table></div>
+<p class="deeper">"Where it runs" is filled in only where the framework knows it: cost rules (from the plan) and provider checks (from the code). A dash means no check is wired yet, so it has no place to run. The detail pages: {link("cat-any")}, {link("cat-kind")}, {link("cat-domain")}.</p>
+<style>.filters{{display:flex;flex-wrap:wrap;gap:10px 16px;margin:8px 0;align-items:center}}.filters select,.filters input{{font:inherit;padding:3px 8px;border:2px solid var(--ink);border-radius:8px;background:#fff}}#evals th{{position:sticky;top:0;background:var(--soft)}}</style>
+<script>(function(){{var f=['fl','fg','fs'].map(function(i){{return document.getElementById(i)}}),q=document.getElementById('fq'),rs=document.querySelectorAll('#evals tbody tr'),c=document.getElementById('fc');
+function run(){{var n=0,t=q.value.toLowerCase();rs.forEach(function(r){{var ok=(!f[0].value||r.dataset.l===f[0].value)&&(!f[1].value||r.dataset.g===f[1].value)&&(!f[2].value||r.dataset.s===f[2].value)&&(!t||r.textContent.toLowerCase().indexOf(t)>-1);r.style.display=ok?'':'none';if(ok)n++}});c.textContent=n+' of '+rs.length+' shown'}}
+f.forEach(function(x){{x.onchange=run}});q.oninput=run;run()}})();</script>
+"""

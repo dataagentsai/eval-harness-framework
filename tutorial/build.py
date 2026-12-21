@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 import kit  # noqa: E402
 import live  # noqa: E402
-from reg import PAGES, href  # noqa: E402
+from reg import GROUPS, PAGES, href  # noqa: E402
 
 OUT = Path(__file__).parent / "site"
 PUBLISH = "--publish" in sys.argv
@@ -54,16 +54,6 @@ table.res td:first-child{white-space:nowrap;width:1%}
 .wrap:has(figure.big){max-width:1340px}
 """
 
-# The left panel and the tabs share one map: group label -> top-level pages, in reading order.
-GROUPS = [
-    ("Start", ["index"]),
-    ("How it works", ["arch"]),
-    ("Getting data in", ["session", "traces"]),
-    ("Writing checks", ["patterns", "yaml"]),
-    ("What to check", ["catalog", "requirements"]),
-    ("Seeing results", ["arch-outputs"]),
-    ("Decisions", ["design", "review"]),
-]
 # Pages that live somewhere other than where their module registered them: id -> (parent, short name).
 MOVES = {
     "arch-costs": ("catalog", "Cost rules"),
@@ -80,7 +70,7 @@ ORDER = {
     "arch": ["arch-modes", "arch-integrations", "arch-engine", "chain", "arch-stores", "arch-decide", "arch-hooks", "arch-governance"],
     "session": ["session-shape", "from-messages"],
     "traces": ["trace-rebuild", "trace-gaps", "trace-real"],
-    "catalog": ["cat-any", "cat-kind", "cat-domain", "arch-costs"],
+    "catalog": ["cat-all", "cat-any", "cat-kind", "cat-domain", "arch-costs"],
     "arch-outputs": ["arch-metrics", "cat-ops", "cat-azure", "trace-verdicts", "trace-report"],
 }
 

@@ -4,6 +4,25 @@
 the Review page lists every open question in the tutorial without copying.
 """
 
+# The left panel and the tabs share one map: group label -> top-level pages, in reading order.
+GROUPS = [
+    ("Start", ["index"]),
+    ("How it works", ["arch"]),
+    ("Getting data in", ["session", "traces"]),
+    ("Writing checks", ["patterns", "yaml"]),
+    ("What to check", ["catalog", "requirements"]),
+    ("Seeing results", ["arch-outputs"]),
+    ("Decisions", ["design", "review"]),
+]
+GROUP_BLURB = {
+    "How it works": "The pieces: where checks run, how they connect to your tools, who may change a rule.",
+    "Getting data in": "Turn what the agent did (chat messages or traces) into one conversation to check.",
+    "Writing checks": "The five reusable rule shapes, and how to write them in YAML.",
+    "What to check": "The full list of checks, and each business's own requirements.",
+    "Seeing results": "Dashboards, weekly report, saved ops questions, verdicts in App Insights.",
+    "Decisions": "What we decided and why, and the questions still open for you.",
+}
+
 PAGES = {}
 REVIEWS = []  # (page id, title, [questions])
 
