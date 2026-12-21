@@ -51,16 +51,6 @@ reads what the agent did and checks it against the rules you wrote down.</p>
 <div class="inside">
 {_parts()}
 </div>
-<h2>Where things stand</h2>
-{table(["Part", "What it does", "State"], [
-    ["Sessions", "One conversation as an ordered list of steps", status(True)],
-    ["Five patterns", "Reusable rules about a whole conversation, filled in with YAML", status(True, "run on FNOL (29 scenarios) and the clothing agent (49)")],
-    ["Provider checks", "Presidio, Azure groundedness, DeepEval, Ragas behind one shape", status(True)],
-    ["Reading traces", "Rebuild conversations from standard OpenTelemetry traces", status(True, "from a trace file; Phoenix next")],
-    ["Blocking inline", "Stop a bad reply before the customer sees it", status(False)],
-    ["Cost rules", "The 36 LLM cost rules (LLM-01 to LLM-36)", status(False, "6 exist in llm-cost-explainer")],
-    ["Writing results back", "Scores into Langfuse, App Insights, Prometheus", status(False)],
-])}
 <p class="deeper">The full plan, with every tier and decision, is <code>docs/PLAN.html</code> in the repo.</p>
 """
 
